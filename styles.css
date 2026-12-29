@@ -153,13 +153,23 @@ body {
 .cal-cell.selected { border: 2px solid var(--primary); background: var(--primary-soft); }
 .cal-cell.hit .cal-mark { color: var(--accent); font-size: 0.78rem; }
 .cal-num { font-size: 0.78rem; line-height: 1; }
-.cal-mark { font-size: 0.65rem; color: var(--primary); min-height: 12px; line-height: 1; }
+.cal-marks {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  min-height: 14px; margin-top: 2px;
+}
+.cal-ic { width: 12px; height: 12px; display: inline-block; vertical-align: middle; }
+.cal-ic-goal { color: var(--accent); }
+.cal-ic-chap { color: var(--primary); }
+.cal-ic-reps { color: var(--good); }
 .cal-legend {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
   margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--border);
   font-size: 0.74rem; color: var(--muted);
 }
-.cal-detail-txt { margin-left: auto; font-weight: 600; color: var(--ink); }
+.cal-leg-item { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+.cal-detail-bar {
+  margin-top: 6px; font-size: 0.76rem; font-weight: 700; color: var(--ink);
+}
 
 /* Status Strip */
 .status-strip {

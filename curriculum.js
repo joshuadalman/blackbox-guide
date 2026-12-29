@@ -61,7 +61,7 @@ window.BLACKBOX_DATA = {
 └── access.log      # Plain-text log of every request received`,
       tryCmd: "ls -la ~/programs/blackbox",
       check: {
-        q: "You open a project folder and see a file called backup.json. What is inside it?",
+        q: "What kind of data lives inside a .json file (like manifest.json)?",
         opts: [
           "Compiled machine code that cannot be read by humans.",
           "Structured plain-text data organized in key/value pairs and lists.",
@@ -117,7 +117,7 @@ git push origin main            # Upload snapshots to GitHub`,
       title: "Terminal Basics: Moving & Reading Files (Finder Equivalents)",
       plain: "Think of Terminal as Mac Finder without a mouse. Instead of double-clicking folders and notes, you type short 2-to-4 letter words — always putting a SPACE between the command and the target.",
       points: [
-        "pwd (Where am I?) & ls / ls -la (Look inside this folder — -la shows extra details and hidden dot-files).",
+        "pwd (Where am I?) & ls (Look inside this folder). Add -l (Long list: first letter 'd' = folder, '-' = file) and -a (All files, including hidden dot-files like .git, .gitignore, .venv) → combined as ls -la.",
         "cd Labs (Go FORWARD into Labs) · cd .. (Go BACK UP 1 folder — space required!) · cd ~ (Jump HOME) · cd - (Flip back to previous folder).",
         "cat file.txt (Read a file): Prints the text inside a file right onto your screen (like opening a .txt note). head -n 5 reads the top; tail -n 5 reads the bottom.",
         "mkdir folder (New Folder) · touch file (Blank File) · cp (Copy) · mv (Move/Rename) · rm (Delete — no Trash!) · clear (Wipe screen)."

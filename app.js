@@ -5,6 +5,7 @@
 
   const defaultState = () => ({
     studied: {},      // lessonId -> true
+    studiedDates: {}, // lessonId -> "YYYY-MM-DD"
     notes: {},        // lessonId -> string
     drillStats: {},   // drillId -> { attempts, correct, lastWrong }
     labs: {},         // labId -> { offense, logs, patched }
@@ -26,6 +27,11 @@
   let STATE = loadState();
   if (!STATE.dailyGoal) STATE.dailyGoal = { label: "Daily Reps", target: 10 };
   if (!STATE.dailyLog) STATE.dailyLog = {};
+  if (!STATE.studiedDates) STATE.studiedDates = {};
+  // Backfill any already-studied chapters onto today so the Chapter icon appears cleanly
+  Object.keys(STATE.studied || {}).forEach((lid) => {
+    if (STATE.studied[lid] && !STATE.studiedDates[lid]) STATE.studiedDates[lid] = todayISO();
+  });
 
   function todayISO() {
     const d = new Date();
@@ -36,7 +42,7 @@
   }
 
   let SELECTED_ISO = todayISO();
-  let CAL_OPEN = false;
+  let CAL_OPEN = true;
   let CAL_MODE = "week"; // "week" | "month"
   let CAL_YEAR = new Date().getFullYear();
   let CAL_MONTH = new Date().getMonth();
@@ -88,6 +94,13 @@
   function getDayTotal(iso) {
     return getDayEntries(iso).reduce((sum, e) => sum + Number(e.pts || 0), 0);
   }
+  function getDayChapters(iso) {
+    return DATA.lessons.filter((l) => STATE.studied[l.id] && STATE.studiedDates?.[l.id] === iso);
+  }
+  // Crisp inline SVG micro-icons (match Built to Last retro outdoor/field aesthetic)
+  const IC_GOAL = `<svg class="cal-ic cal-ic-goal" viewBox="0 0 16 16" aria-label="Daily Goal Hit"><path fill="currentColor" d="M8 1l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 11.7 3.8 14l.8-4.7L1.2 6l4.7-.7z"/></svg>`;
+  const IC_CHAPTER = `<svg class="cal-ic cal-ic-chap" viewBox="0 0 16 16" aria-label="Chapter Completed"><path fill="currentColor" d="M2 3h5a2 2 0 0 1 1 .3A2 2 0 0 1 9 3h5v10H9a1 1 0 0 0-1 .6A1 1 0 0 0 7 13H2V3zm1.5 1.5v7H7v-7H3.5zm5.5 0v7h3.5v-7H9z"/></svg>`;
+  const IC_REPS = `<svg class="cal-ic cal-ic-reps" viewBox="0 0 16 16" aria-label="Reps Logged"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 5l3.5 3L3 11m5 0h5"/></svg>`;
   function addDailyPoints(pts, reason, auto = false, overrideIso = null) {
     const n = Math.max(1, Math.round(Number(pts || 1)));
     const iso = overrideIso || (auto ? todayISO() : SELECTED_ISO);
@@ -206,9 +219,13 @@
       }
     }
 
-    const selSummary = entries.length
-      ? `${fmtShortDate(SELECTED_ISO)}: ${total} / ${goal} (${entries.slice(-3).map((e) => `+${e.pts} ${e.reason}`).join(", ")})`
-      : `${fmtShortDate(SELECTED_ISO)}: No reps logged yet.`;
+    const selChapters = getDayChapters(SELECTED_ISO);
+    const selParts = [];
+    if (total > 0) selParts.push(`${total}/${goal} ${label}`);
+    if (selChapters.length) selParts.push(`${selChapters.length} chapter${selChapters.length === 1 ? "" : "s"} (${selChapters.map((c) => c.title.split(":")[0]).join(", ")})`);
+    const selSummary = selParts.length
+      ? `${fmtShortDate(SELECTED_ISO)}: ${selParts.join(" · ")}`
+      : `${fmtShortDate(SELECTED_ISO)}: Nothing logged yet.`;
 
     cal.innerHTML = `
       <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
@@ -227,22 +244,29 @@
         ${cells.map((c) => {
           if (c.empty) return `<div class="cal-cell empty"></div>`;
           const tot = getDayTotal(c.iso);
+          const chaps = getDayChapters(c.iso);
           const isHit = tot >= goal;
-          const hasAny = tot > 0;
+          const hasReps = tot > 0;
+          const hasChap = chaps.length > 0;
           const isSel = c.iso === SELECTED_ISO;
           const isT = c.iso === today;
+          const marks = [
+            isHit ? IC_GOAL : (hasReps ? IC_REPS : ""),
+            hasChap ? IC_CHAPTER : ""
+          ].filter(Boolean).join("");
           return `
             <button type="button" class="cal-cell ${isSel ? "selected" : ""} ${isT ? "today" : ""} ${isHit ? "hit" : ""}" data-cal-iso="${esc(c.iso)}">
               <span class="cal-num mono">${c.num}</span>
-              <span class="cal-mark">${isHit ? "★" : hasAny ? "●" : ""}</span>
+              <span class="cal-marks">${marks}</span>
             </button>`;
         }).join("")}
       </div>
       <div class="cal-legend">
-        <span><strong style="color:var(--accent);">★</strong> Goal Hit (${goal}+)</span>
-        <span><strong style="color:var(--primary);">●</strong> Active</span>
-        <span class="cal-detail-txt">${esc(selSummary)}</span>
-      </div>`;
+        <span class="cal-leg-item">${IC_GOAL} Daily Goal (${goal}+)</span>
+        <span class="cal-leg-item">${IC_CHAPTER} Chapter Done</span>
+        <span class="cal-leg-item">${IC_REPS} Reps</span>
+      </div>
+      <div class="cal-detail-bar">${esc(selSummary)}</div>`;
 
     $("btnCalWeek")?.addEventListener("click", () => { CAL_MODE = "week"; renderDailyAndCalendar(); });
     $("btnCalMonth")?.addEventListener("click", () => { CAL_MODE = "month"; renderDailyAndCalendar(); });
@@ -690,12 +714,15 @@
       buildDrillQueue(true);
     });
 
-    // 4-Phase Roadmap selector
+    // 4-Phase Roadmap selector (smooth-scrolls right to its Chapters on mobile!)
     $("phaseGrid")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-phase]");
       if (!btn) return;
       ACTIVE_PHASE = btn.dataset.phase;
       renderStudy();
+      if (window.innerWidth <= 720) {
+        $("studyList")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     });
 
     $("studyList")?.addEventListener("click", (e) => {
@@ -732,10 +759,15 @@
     $("studyList")?.addEventListener("change", (e) => {
       const chk = e.target.closest("[data-mark-studied]");
       if (!chk) return;
-      const wasDone = Boolean(STATE.studied[chk.dataset.markStudied]);
-      STATE.studied[chk.dataset.markStudied] = chk.checked;
+      const lid = chk.dataset.markStudied;
+      const wasDone = Boolean(STATE.studied[lid]);
+      STATE.studied[lid] = chk.checked;
+      if (!STATE.studiedDates) STATE.studiedDates = {};
+      if (chk.checked) STATE.studiedDates[lid] = SELECTED_ISO || todayISO();
+      else delete STATE.studiedDates[lid];
       saveState();
-      if (chk.checked && !wasDone) addDailyPoints(2, "Chapter", true, todayISO());
+      if (chk.checked && !wasDone) addDailyPoints(2, "Chapter", true, SELECTED_ISO || todayISO());
+      else renderDailyAndCalendar();
       const card = chk.closest(".lesson-card");
       card?.classList.toggle("is-done", chk.checked);
       const openIds = new Set([...document.querySelectorAll(".lesson-card.open")].map((c) => c.dataset.lesson));
