@@ -550,13 +550,14 @@
     });
 
     $("btnResetProgress")?.addEventListener("click", () => {
-      if (!confirm("Reset all studied topics, drill stats, and lab checkboxes?")) return;
+      if (!confirm("Reset all studied topics, drill stats, reps, and lab checkboxes?")) return;
       STATE = defaultState();
+      try { localStorage.removeItem("blackbox_reps_v1"); } catch {}
       saveState();
       renderStudy();
       buildDrillQueue(false);
       renderLabs();
-      showToast("Progress reset.");
+      window.location.reload();
     });
 
     renderStats();

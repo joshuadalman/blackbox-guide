@@ -269,6 +269,35 @@ body {
 .ref-desc { font-size: 0.82rem; color: var(--ink); }
 .ref-tip { font-size: 0.76rem; color: var(--muted); }
 
+/* Terminal & Python Reps */
+.sim-terminal {
+  background: var(--code-bg); border: 1px solid var(--border-strong);
+  border-radius: 10px; overflow: hidden;
+}
+.sim-output {
+  padding: 12px; min-height: 170px; max-height: 290px; overflow-y: auto;
+  font-family: var(--mono); font-size: 0.78rem; line-height: 1.5;
+  white-space: pre-wrap; word-break: break-word;
+}
+.sim-output .t-cmd { color: #7ee3b2; font-weight: 700; margin-top: 6px; }
+.sim-output .t-out { color: #e8f0eb; margin-bottom: 4px; }
+.sim-output .t-muted { color: #8ea396; }
+.sim-output .t-ok { color: #ffd180; font-weight: 800; margin: 4px 0; }
+.sim-input-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
+.sym-bar {
+  display: flex; gap: 5px; flex-wrap: wrap; margin-top: 8px;
+}
+.sym-key {
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink);
+  font-family: var(--mono); font-size: 0.78rem; font-weight: 700;
+  padding: 5px 9px; border-radius: 7px; cursor: pointer;
+}
+.sym-key:active { background: var(--primary); color: #fff; }
+
 /* Labs */
 .lab-card {
   background: var(--surface); border: 1px solid var(--border);
