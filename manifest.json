@@ -1,0 +1,12 @@
+{
+  "name": "Blackbox Field Guide",
+  "short_name": "Blackbox",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f1eb",
+  "theme_color": "#2c5e43",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "app-icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

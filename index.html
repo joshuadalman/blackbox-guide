@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2c5e43" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Blackbox" />
+  <title>Blackbox · Field Guide</title>
+  <script>
+    (function () {
+      try {
+        var d = localStorage.getItem("bbx_density");
+        document.documentElement.dataset.density = (d === "compact" || d === "comfortable") ? d : "default";
+        var t = localStorage.getItem("bbx_theme");
+        if (t === "dark") document.documentElement.dataset.theme = "dark";
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="app-icon.png?v=2" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" />
+  <link rel="stylesheet" href="styles.css?v=1.0" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-wrap">
+        <div class="brand-badge">
+          <img src="app-icon.png?v=2" alt="Blackbox" class="brand-icon-img" />
+        </div>
+        <div>
+          <div class="brand-title">BLACKBOX</div>
+          <div class="brand-sub">Field Guide · Security &amp; Code</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-sm" id="btnQuickDrillTop" type="button" title="Jump straight into a 5-question drill">Quick Drill</button>
+        <button class="btn btn-sm gear-btn" id="btnOpenSettings" type="button" title="Settings" aria-label="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="nav-bar" aria-label="Primary Navigation">
+        <button class="nav-btn active" data-tab="study" type="button">Study</button>
+        <button class="nav-btn" data-tab="drills" type="button">Drills <span class="nav-pill" id="navWeakBadge" style="display:none;">0</span></button>
+        <button class="nav-btn" data-tab="reference" type="button">Reference</button>
+        <button class="nav-btn" data-tab="labs" type="button">Local Labs</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- Compact Progress Overview Strip -->
+    <section class="status-strip" aria-label="Study Progress">
+      <div class="stat-cell">
+        <span class="stat-lbl">Topics Studied</span>
+        <span class="stat-val mono" id="statTopics">0 / 0</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-lbl">Drill Accuracy</span>
+        <span class="stat-val mono" id="statAccuracy">—</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-lbl">Weak Drills</span>
+        <span class="stat-val mono" id="statWeak">0</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-lbl">Local Labs Done</span>
+        <span class="stat-val mono" id="statLabs">0 / 0</span>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: STUDY ==================== -->
+    <section class="tab-panel active" id="tab-study">
+      <div class="filter-bar" id="studyTrackFilters" role="group" aria-label="Filter by Track">
+        <button class="filter-btn active" data-track="all" type="button">All Tracks</button>
+        <button class="filter-btn" data-track="networking" type="button">Networking &amp; Packets</button>
+        <button class="filter-btn" data-track="terminal" type="button">Terminal &amp; Tools</button>
+        <button class="filter-btn" data-track="python" type="button">Python</button>
+        <button class="filter-btn" data-track="secops" type="button">Offense &amp; Defense</button>
+        <button class="filter-btn" data-track="hardware" type="button">Hardware &amp; Physical</button>
+      </div>
+      <div class="lesson-list" id="studyList"></div>
+    </section>
+
+    <!-- ==================== TAB 2: DRILLS ==================== -->
+    <section class="tab-panel" id="tab-drills">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Active Recall Drills</h2>
+            <p class="card-sub">Read real packets, HTTP responses, logs, and Python — or type the exact terminal command.</p>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button class="btn btn-sm" id="btnNextDrill" type="button">Next →</button>
+            <button class="btn btn-sm btn-primary" id="btnShuffleDrills" type="button">Shuffle</button>
+          </div>
+        </div>
+
+        <div class="filter-bar" id="drillTrackFilters" style="margin-bottom:14px;">
+          <button class="filter-btn active" data-dtrack="all" type="button">All</button>
+          <button class="filter-btn" data-dtrack="weak" type="button">Weak / Missed</button>
+          <button class="filter-btn" data-dtrack="networking" type="button">Networking</button>
+          <button class="filter-btn" data-dtrack="terminal" type="button">Terminal</button>
+          <button class="filter-btn" data-dtrack="python" type="button">Python</button>
+          <button class="filter-btn" data-dtrack="secops" type="button">Offense &amp; Defense</button>
+          <button class="filter-btn" data-dtrack="hardware" type="button">Hardware &amp; Physical</button>
+        </div>
+
+        <div id="drillStage"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: POCKET REFERENCE ==================== -->
+    <section class="tab-panel" id="tab-reference">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Pocket Field Reference</h2>
+            <p class="card-sub">Search ports, Wireshark filters, nmap flags, curl, HTTP headers, or Python recipes.</p>
+          </div>
+        </div>
+        <div class="ref-controls">
+          <input type="search" id="refSearchInput" class="search-input" placeholder="Search e.g. 443, http.request, nmap, socket, cookie, sql..." autocomplete="off" />
+          <div class="filter-bar" id="refCatFilters">
+            <button class="filter-btn active" data-refcat="all" type="button">All</button>
+            <button class="filter-btn" data-refcat="ports" type="button">Ports</button>
+            <button class="filter-btn" data-refcat="wireshark" type="button">Wireshark</button>
+            <button class="filter-btn" data-refcat="cli" type="button">CLI &amp; Flags</button>
+            <button class="filter-btn" data-refcat="http" type="button">HTTP &amp; Headers</button>
+            <button class="filter-btn" data-refcat="python" type="button">Python</button>
+            <button class="filter-btn" data-refcat="hardware" type="button">Hardware &amp; RF</button>
+          </div>
+        </div>
+        <div id="refResults" class="stack" style="gap:10px;margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: LOCAL HANDS-ON LABS ==================== -->
+    <section class="tab-panel" id="tab-labs">
+      <div class="card range-banner">
+        <div class="card-head" style="margin-bottom:8px;">
+          <div>
+            <h2 class="card-title">Blackbox Local HTTP &amp; Blue Team Lab (127.0.0.1 Only)</h2>
+            <p class="card-sub">Practice real curl, HTTP headers, tcpdump/Wireshark packets, and Python log analysis locally on your Mac — paired with official PortSwigger web labs.</p>
+          </div>
+          <span class="badge badge-good mono">127.0.0.1:8888</span>
+        </div>
+        <div class="code-box">
+          <div class="code-head">
+            <span>Start Local HTTP Lab (Mac Terminal)</span>
+            <button class="btn btn-xs copy-btn" data-copy="python3 ~/Blackbox/Labs/http_lab_server.py" type="button">Copy</button>
+          </div>
+          <pre><code>python3 ~/Blackbox/Labs/http_lab_server.py</code></pre>
+        </div>
+        <div class="code-box" style="margin-top:8px;">
+          <div class="code-head">
+            <span>Watch Live Access Logs (2nd Terminal Tab)</span>
+            <button class="btn btn-xs copy-btn" data-copy="tail -f ~/Blackbox/Labs/access.log" type="button">Copy</button>
+          </div>
+          <pre><code>tail -f ~/Blackbox/Labs/access.log</code></pre>
+        </div>
+      </div>
+
+      <div class="stack" id="labsList" style="gap:12px;margin-top:12px;"></div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-box">
+      <div class="card-head" style="margin-bottom:10px;">
+        <div>
+          <h2 class="card-title">Settings</h2>
+          <div class="ver-line">
+            <span class="badge mono" id="ddVersionBadge">v1.1</span>
+            <span class="ver-date">Updated Dec 29, 2026</span>
+          </div>
+        </div>
+        <button class="btn btn-sm" data-close="settingsModal" type="button">✕</button>
+      </div>
+
+      <div class="stack" style="gap:12px;">
+        <div class="actions-row-3">
+          <button class="btn btn-primary btn-sm" id="btnCheckUpdates" type="button">Check Updates</button>
+          <button class="btn btn-sm" id="btnExportData" type="button">Export</button>
+          <button class="btn btn-sm" id="btnImportData" type="button">Import</button>
+        </div>
+        <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" />
+
+        <div class="card-soft stack" style="gap:10px;">
+          <div class="row-between" style="gap:10px;flex-wrap:wrap;align-items:center;">
+            <div>
+              <strong style="font-size:0.88rem;">Theme</strong>
+              <div style="font-size:0.74rem;color:var(--muted);">Light or Dark mode.</div>
+            </div>
+            <div class="pill-group" role="group" aria-label="Theme">
+              <button class="pill-btn" id="btnThemeLight" type="button">☀ Light</button>
+              <button class="pill-btn" id="btnThemeDark" type="button">☾ Dark</button>
+            </div>
+          </div>
+          <div class="row-between" style="gap:10px;flex-wrap:wrap;align-items:center;padding-top:10px;border-top:1px solid var(--border);">
+            <div>
+              <strong style="font-size:0.88rem;">Layout Density</strong>
+              <div style="font-size:0.74rem;color:var(--muted);">Choose tight or roomy spacing.</div>
+            </div>
+            <div class="pill-group" role="group" aria-label="Layout Density">
+              <button class="pill-btn" id="btnDensityCompact" type="button">Compact</button>
+              <button class="pill-btn" id="btnDensityDefault" type="button">Default</button>
+              <button class="pill-btn" id="btnDensityComfortable" type="button">Comfortable</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-soft row-between" style="align-items:center;gap:10px;">
+          <div>
+            <strong style="font-size:0.86rem;">Reset Progress</strong>
+            <div style="font-size:0.74rem;color:var(--muted);">Clear studied checks, drill stats, and lab checkboxes.</div>
+          </div>
+          <button class="btn btn-sm btn-danger" id="btnResetProgress" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="curriculum.js?v=1.1"></script>
+  <script src="app.js?v=1.1"></script>
+</body>
+</html>

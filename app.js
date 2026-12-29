@@ -1,0 +1,570 @@
+(() => {
+  const STORAGE_KEY = "blackbox_field_guide_v1";
+  const DATA = window.BLACKBOX_DATA;
+  const $ = (id) => document.getElementById(id);
+
+  const defaultState = () => ({
+    studied: {},      // lessonId -> true
+    notes: {},        // lessonId -> string
+    drillStats: {},   // drillId -> { attempts, correct, lastWrong }
+    labs: {}          // labId -> { offense, logs, patched }
+  });
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return { ...defaultState(), ...parsed };
+    } catch {
+      return defaultState();
+    }
+  }
+
+  let STATE = loadState();
+  let ACTIVE_STUDY_TRACK = "all";
+  let ACTIVE_DRILL_TRACK = "all";
+  let ACTIVE_REF_CAT = "all";
+  let DRILL_QUEUE = [];
+  let DRILL_IDX = 0;
+  let DRILL_ANSWERED = false;
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE));
+    } catch {}
+    renderStats();
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("Copied to clipboard ✓");
+    } catch {
+      prompt("Copy command:", text);
+    }
+  }
+
+  // ==================== STATS ====================
+  function getWeakDrillIds() {
+    return DATA.drills
+      .filter((d) => {
+        const s = STATE.drillStats[d.id];
+        return s && s.lastWrong;
+      })
+      .map((d) => d.id);
+  }
+
+  function renderStats() {
+    const studiedCount = DATA.lessons.filter((l) => STATE.studied[l.id]).length;
+    $("statTopics").textContent = `${studiedCount} / ${DATA.lessons.length}`;
+
+    let attempts = 0;
+    let correct = 0;
+    Object.values(STATE.drillStats).forEach((s) => {
+      attempts += Number(s.attempts || 0);
+      correct += Number(s.correct || 0);
+    });
+    $("statAccuracy").textContent = attempts > 0 ? `${Math.round((correct / attempts) * 100)}% (${correct}/${attempts})` : "—";
+
+    const weakCount = getWeakDrillIds().length;
+    $("statWeak").textContent = String(weakCount);
+    const badge = $("navWeakBadge");
+    if (weakCount > 0) {
+      badge.textContent = String(weakCount);
+      badge.style.display = "inline-block";
+    } else {
+      badge.style.display = "none";
+    }
+
+    const labsDone = DATA.labs.filter((lab) => {
+      const st = STATE.labs[lab.id];
+      return st && st.offense && st.logs && st.patched;
+    }).length;
+    $("statLabs").textContent = `${labsDone} / ${DATA.labs.length}`;
+  }
+
+  // ==================== TABS ====================
+  function switchTab(tabName) {
+    document.querySelectorAll(".nav-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tabName);
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === `tab-${tabName}`);
+    });
+  }
+
+  // ==================== STUDY TAB ====================
+  function renderStudy() {
+    const list = DATA.lessons.filter((l) => ACTIVE_STUDY_TRACK === "all" || l.track === ACTIVE_STUDY_TRACK);
+    const box = $("studyList");
+    box.innerHTML = list.map((l) => {
+      const done = Boolean(STATE.studied[l.id]);
+      const note = STATE.notes[l.id] || "";
+      return `
+        <article class="lesson-card ${done ? "is-done" : ""}" data-lesson="${esc(l.id)}">
+          <div class="lesson-summary" data-toggle-lesson="${esc(l.id)}">
+            <div>
+              <div class="lesson-title">${esc(l.title)}</div>
+              <div class="lesson-meta">
+                <span class="badge badge-accent">${esc(DATA.tracks[l.track] || l.track)}</span>
+                ${done ? `<span class="badge badge-good">✓ Studied</span>` : ""}
+              </div>
+              <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">${esc(l.summary)}</div>
+            </div>
+            <span class="mono" style="color:var(--muted);font-weight:800;">▾</span>
+          </div>
+          <div class="lesson-body">
+            <ul class="lesson-points">
+              ${l.points.map((p) => `<li>${esc(p)}</li>`).join("")}
+            </ul>
+            <div class="code-box">
+              <div class="code-head">
+                <span>${esc(l.codeLabel)}</span>
+                <button class="btn btn-xs copy-btn" data-copy="${esc(l.code)}" type="button">Copy</button>
+              </div>
+              <pre><code>${esc(l.code)}</code></pre>
+            </div>
+            <div class="code-box">
+              <div class="code-head">
+                <span>Try Live in Your Terminal</span>
+                <button class="btn btn-xs copy-btn" data-copy="${esc(l.tryCmd)}" type="button">Copy</button>
+              </div>
+              <pre><code>${esc(l.tryCmd)}</code></pre>
+            </div>
+            <div class="row-between" style="margin-top:12px;flex-wrap:wrap;">
+              <label class="lab-check-lbl">
+                <input type="checkbox" data-mark-studied="${esc(l.id)}" ${done ? "checked" : ""} />
+                <span>Mark topic studied</span>
+              </label>
+              <span style="font-size:0.74rem;color:var(--muted);">Your notes save automatically</span>
+            </div>
+            <textarea class="lesson-note-box" data-lesson-note="${esc(l.id)}" placeholder="Write what clicked, commands you tested, or questions to revisit...">${esc(note)}</textarea>
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  // ==================== DRILLS TAB ====================
+  function buildDrillQueue(shuffle = false) {
+    let pool = [];
+    if (ACTIVE_DRILL_TRACK === "weak") {
+      const weakSet = new Set(getWeakDrillIds());
+      pool = DATA.drills.filter((d) => weakSet.has(d.id));
+    } else if (ACTIVE_DRILL_TRACK === "all") {
+      pool = [...DATA.drills];
+    } else {
+      pool = DATA.drills.filter((d) => d.track === ACTIVE_DRILL_TRACK);
+    }
+    if (shuffle) {
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+    }
+    DRILL_QUEUE = pool;
+    DRILL_IDX = 0;
+    DRILL_ANSWERED = false;
+    renderDrill();
+  }
+
+  function recordDrillResult(drillId, isCorrect) {
+    const prev = STATE.drillStats[drillId] || { attempts: 0, correct: 0, lastWrong: false };
+    STATE.drillStats[drillId] = {
+      attempts: prev.attempts + 1,
+      correct: prev.correct + (isCorrect ? 1 : 0),
+      lastWrong: !isCorrect
+    };
+    saveState();
+  }
+
+  function normalizeCmd(str) {
+    return String(str || "").trim().replace(/\s+/g, " ");
+  }
+
+  function renderDrill() {
+    const stage = $("drillStage");
+    if (!DRILL_QUEUE.length) {
+      stage.innerHTML = `
+        <div class="card-soft" style="text-align:center;padding:24px;">
+          <strong>${ACTIVE_DRILL_TRACK === "weak" ? "No weak drills right now." : "No drills in this filter."}</strong>
+          <div style="font-size:0.82rem;color:var(--muted);margin-top:4px;">Switch to "All" to run through packets, HTTP, terminal, and Python drills.</div>
+        </div>`;
+      return;
+    }
+
+    const d = DRILL_QUEUE[DRILL_IDX % DRILL_QUEUE.length];
+    const stat = STATE.drillStats[d.id];
+    const statText = stat ? `${stat.correct}/${stat.attempts} right` : "New";
+
+    let interactionHtml = "";
+    if (d.type === "mcq") {
+      interactionHtml = `
+        <div class="drill-options">
+          ${d.options.map((opt, idx) => `
+            <button class="drill-opt" type="button" data-drill-opt="${idx}">${esc(opt)}</button>
+          `).join("")}
+        </div>`;
+    } else {
+      interactionHtml = `
+        <form id="cmdDrillForm">
+          <div class="terminal-input-wrap">
+            <span class="terminal-prompt">${esc(d.prompt || "$")}</span>
+            <input type="text" class="terminal-input" id="cmdDrillInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the real command..." />
+          </div>
+          <div class="row" style="margin-top:10px;gap:8px;">
+            <button class="btn btn-primary btn-sm" type="submit">Run Check</button>
+            <button class="btn btn-sm" id="btnRevealCmd" type="button">Show Answer</button>
+          </div>
+        </form>`;
+    }
+
+    stage.innerHTML = `
+      <div class="drill-card">
+        <div class="row-between" style="flex-wrap:wrap;">
+          <div class="row" style="gap:6px;flex-wrap:wrap;">
+            <span class="badge badge-accent">${esc(DATA.tracks[d.track] || d.track)}</span>
+            <span class="badge">${esc(d.label)}</span>
+          </div>
+          <span class="badge mono">${DRILL_IDX + 1} / ${DRILL_QUEUE.length} · ${esc(statText)}</span>
+        </div>
+
+        <div class="code-box" style="margin-top:10px;">
+          <div class="code-head"><span>Live Evidence / Prompt</span></div>
+          <pre><code>${esc(d.snippet)}</code></pre>
+        </div>
+
+        <div class="drill-q">${esc(d.question)}</div>
+        ${interactionHtml}
+        <div id="drillFeedbackSlot"></div>
+      </div>`;
+
+    if (d.type === "cmd") {
+      const inp = $("cmdDrillInput");
+      if (inp) inp.focus();
+      $("cmdDrillForm")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (DRILL_ANSWERED) return;
+        const userAns = normalizeCmd(inp.value);
+        if (!userAns) return;
+        const matched = d.accepted.some((a) => normalizeCmd(a).toLowerCase() === userAns.toLowerCase());
+        DRILL_ANSWERED = true;
+        recordDrillResult(d.id, matched);
+        $("drillFeedbackSlot").innerHTML = `
+          <div class="drill-feedback ${matched ? "ok" : "bad"}">
+            <strong>${matched ? "✓ Exact match" : "✗ Not quite"}</strong>
+            ${!matched ? `<div style="margin-top:4px;">Expected: <code class="mono">${esc(d.displayAnswer)}</code></div>` : ""}
+            <div style="margin-top:6px;">${esc(d.explain)}</div>
+          </div>`;
+      });
+      $("btnRevealCmd")?.addEventListener("click", () => {
+        if (DRILL_ANSWERED) return;
+        DRILL_ANSWERED = true;
+        recordDrillResult(d.id, false);
+        $("drillFeedbackSlot").innerHTML = `
+          <div class="drill-feedback">
+            <strong>Answer:</strong> <code class="mono">${esc(d.displayAnswer)}</code>
+            <div style="margin-top:6px;">${esc(d.explain)}</div>
+          </div>`;
+      });
+    } else {
+      stage.querySelectorAll("[data-drill-opt]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (DRILL_ANSWERED) return;
+          DRILL_ANSWERED = true;
+          const chosen = Number(btn.dataset.drillOpt);
+          const ok = chosen === d.answer;
+          recordDrillResult(d.id, ok);
+          stage.querySelectorAll("[data-drill-opt]").forEach((b) => {
+            const idx = Number(b.dataset.drillOpt);
+            b.disabled = true;
+            if (idx === d.answer) b.classList.add("correct");
+            else if (idx === chosen && !ok) b.classList.add("wrong");
+          });
+          $("drillFeedbackSlot").innerHTML = `
+            <div class="drill-feedback ${ok ? "ok" : "bad"}">
+              <strong>${ok ? "✓ Correct" : "✗ Missed — added to Weak Drills"}</strong>
+              <div style="margin-top:5px;">${esc(d.explain)}</div>
+            </div>`;
+        });
+      });
+    }
+  }
+
+  // ==================== REFERENCE TAB ====================
+  function renderReference() {
+    const q = ($("refSearchInput")?.value || "").trim().toLowerCase();
+    const rows = DATA.reference.filter((r) => {
+      if (ACTIVE_REF_CAT !== "all" && r.cat !== ACTIVE_REF_CAT) return false;
+      if (!q) return true;
+      return `${r.key} ${r.title} ${r.desc} ${r.tip}`.toLowerCase().includes(q);
+    });
+    const box = $("refResults");
+    if (!rows.length) {
+      box.innerHTML = `<div class="card-soft" style="text-align:center;color:var(--muted);">No matching reference entries.</div>`;
+      return;
+    }
+    box.innerHTML = rows.map((r) => `
+      <div class="ref-row">
+        <div class="ref-top">
+          <span class="ref-key">${esc(r.key)}</span>
+          <div class="row" style="gap:6px;">
+            <span class="badge">${esc(r.title)}</span>
+            <button class="btn btn-xs copy-btn" data-copy="${esc(r.key)}" type="button">Copy</button>
+          </div>
+        </div>
+        <div class="ref-desc">${esc(r.desc)}</div>
+        <div class="ref-tip">${esc(r.tip)}</div>
+      </div>`).join("");
+  }
+
+  // ==================== LABS TAB ====================
+  function renderLabs() {
+    const box = $("labsList");
+    box.innerHTML = DATA.labs.map((lab) => {
+      const st = STATE.labs[lab.id] || { offense: false, logs: false, patched: false };
+      const allDone = st.offense && st.logs && st.patched;
+      return `
+        <article class="lab-card" style="${allDone ? "border-left:4px solid var(--primary);" : ""}">
+          <div class="row-between" style="flex-wrap:wrap;margin-bottom:6px;">
+            <strong style="font-size:0.96rem;">${esc(lab.title)}</strong>
+            ${allDone ? `<span class="badge badge-good">✓ Complete</span>` : `<span class="badge">Hands-On</span>`}
+          </div>
+          <p style="margin:0 0 10px;font-size:0.84rem;color:var(--muted);">${esc(lab.goal)}</p>
+
+          <div class="code-box">
+            <div class="code-head">
+              <span>Starter Command</span>
+              <button class="btn btn-xs copy-btn" data-copy="${esc(lab.cmd)}" type="button">Copy</button>
+            </div>
+            <pre><code>${esc(lab.cmd)}</code></pre>
+          </div>
+
+          <div style="margin-top:10px;">
+            <strong style="font-size:0.8rem;color:var(--warn);text-transform:uppercase;letter-spacing:0.04em;">Offense (Terminal / Python)</strong>
+            <ol class="lesson-points" style="margin-top:4px;">
+              ${lab.offenseSteps.map((s) => `<li>${esc(s)}</li>`).join("")}
+            </ol>
+          </div>
+
+          <div style="margin-top:8px;">
+            <strong style="font-size:0.8rem;color:var(--primary);text-transform:uppercase;letter-spacing:0.04em;">Defense (Logs / Packets / Code Patch)</strong>
+            <ol class="lesson-points" style="margin-top:4px;">
+              ${lab.defenseSteps.map((s) => `<li>${esc(s)}</li>`).join("")}
+            </ol>
+          </div>
+
+          <div class="lab-checks">
+            <label class="lab-check-lbl">
+              <input type="checkbox" data-lab-chk="${esc(lab.id)}" data-lab-part="offense" ${st.offense ? "checked" : ""} />
+              <span>Attack Executed</span>
+            </label>
+            <label class="lab-check-lbl">
+              <input type="checkbox" data-lab-chk="${esc(lab.id)}" data-lab-part="logs" ${st.logs ? "checked" : ""} />
+              <span>Logs / Packets Read</span>
+            </label>
+            <label class="lab-check-lbl">
+              <input type="checkbox" data-lab-chk="${esc(lab.id)}" data-lab-part="patched" ${st.patched ? "checked" : ""} />
+              <span>Code Patched</span>
+            </label>
+          </div>
+        </article>`;
+    }).join("");
+  }
+
+  // ==================== SETTINGS (THEME, DENSITY, BACKUP, UPDATES) ====================
+  function applyTheme(t) {
+    const mode = t === "dark" ? "dark" : "light";
+    if (mode === "dark") document.documentElement.dataset.theme = "dark";
+    else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem("bbx_theme", mode); } catch {}
+    $("btnThemeLight")?.classList.toggle("active", mode === "light");
+    $("btnThemeDark")?.classList.toggle("active", mode === "dark");
+  }
+
+  function applyDensity(d) {
+    const mode = (d === "compact" || d === "comfortable") ? d : "default";
+    document.documentElement.dataset.density = mode;
+    try { localStorage.setItem("bbx_density", mode); } catch {}
+    $("btnDensityCompact")?.classList.toggle("active", mode === "compact");
+    $("btnDensityDefault")?.classList.toggle("active", mode === "default");
+    $("btnDensityComfortable")?.classList.toggle("active", mode === "comfortable");
+  }
+
+  // ==================== WIRE EVENTS ====================
+  function init() {
+    applyTheme(localStorage.getItem("bbx_theme") || "light");
+    applyDensity(localStorage.getItem("bbx_density") || "default");
+
+    document.querySelectorAll(".nav-btn").forEach((b) => {
+      b.addEventListener("click", () => switchTab(b.dataset.tab));
+    });
+
+    $("btnQuickDrillTop")?.addEventListener("click", () => {
+      switchTab("drills");
+      buildDrillQueue(true);
+    });
+
+    // Study filters & accordion delegation
+    $("studyTrackFilters")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-track]");
+      if (!btn) return;
+      ACTIVE_STUDY_TRACK = btn.dataset.track;
+      $("studyTrackFilters").querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderStudy();
+    });
+
+    $("studyList")?.addEventListener("click", (e) => {
+      const copyBtn = e.target.closest(".copy-btn");
+      if (copyBtn) { copyText(copyBtn.dataset.copy || ""); return; }
+      const head = e.target.closest("[data-toggle-lesson]");
+      if (head) {
+        const card = head.closest(".lesson-card");
+        card?.classList.toggle("open");
+      }
+    });
+
+    $("studyList")?.addEventListener("change", (e) => {
+      const chk = e.target.closest("[data-mark-studied]");
+      if (!chk) return;
+      STATE.studied[chk.dataset.markStudied] = chk.checked;
+      saveState();
+      chk.closest(".lesson-card")?.classList.toggle("is-done", chk.checked);
+    });
+
+    $("studyList")?.addEventListener("input", (e) => {
+      const ta = e.target.closest("[data-lesson-note]");
+      if (!ta) return;
+      STATE.notes[ta.dataset.lessonNote] = ta.value;
+      saveState();
+    });
+
+    // Drills filters
+    $("drillTrackFilters")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-dtrack]");
+      if (!btn) return;
+      ACTIVE_DRILL_TRACK = btn.dataset.dtrack;
+      $("drillTrackFilters").querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      buildDrillQueue(false);
+    });
+    $("btnNextDrill")?.addEventListener("click", () => {
+      if (!DRILL_QUEUE.length) return;
+      DRILL_IDX = (DRILL_IDX + 1) % DRILL_QUEUE.length;
+      DRILL_ANSWERED = false;
+      renderDrill();
+    });
+    $("btnShuffleDrills")?.addEventListener("click", () => buildDrillQueue(true));
+
+    // Reference search & filters
+    $("refSearchInput")?.addEventListener("input", renderReference);
+    $("refCatFilters")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-refcat]");
+      if (!btn) return;
+      ACTIVE_REF_CAT = btn.dataset.refcat;
+      $("refCatFilters").querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderReference();
+    });
+
+    // Global copy button fallback (reference & labs)
+    document.body.addEventListener("click", (e) => {
+      if (e.target.closest("#studyList")) return;
+      const copyBtn = e.target.closest(".copy-btn");
+      if (copyBtn) copyText(copyBtn.dataset.copy || "");
+    });
+
+    // Labs checkboxes
+    $("labsList")?.addEventListener("change", (e) => {
+      const chk = e.target.closest("[data-lab-chk]");
+      if (!chk) return;
+      const id = chk.dataset.labChk;
+      const part = chk.dataset.labPart;
+      if (!STATE.labs[id]) STATE.labs[id] = { offense: false, logs: false, patched: false };
+      STATE.labs[id][part] = chk.checked;
+      saveState();
+      renderLabs();
+    });
+
+    // Settings modal
+    $("btnOpenSettings")?.addEventListener("click", () => $("settingsModal").classList.add("open"));
+    document.querySelectorAll("[data-close]").forEach((b) => {
+      b.addEventListener("click", () => $(b.dataset.close)?.classList.remove("open"));
+    });
+    $("settingsModal")?.addEventListener("click", (e) => {
+      if (e.target === $("settingsModal")) $("settingsModal").classList.remove("open");
+    });
+
+    $("btnThemeLight")?.addEventListener("click", () => applyTheme("light"));
+    $("btnThemeDark")?.addEventListener("click", () => applyTheme("dark"));
+    $("btnDensityCompact")?.addEventListener("click", () => applyDensity("compact"));
+    $("btnDensityDefault")?.addEventListener("click", () => applyDensity("default"));
+    $("btnDensityComfortable")?.addEventListener("click", () => applyDensity("comfortable"));
+
+    $("btnCheckUpdates")?.addEventListener("click", () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("u", String(Date.now()));
+      window.location.replace(url.toString());
+    });
+
+    $("btnExportData")?.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(STATE, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `blackbox-progress-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast("Progress exported ✓");
+    });
+
+    $("btnImportData")?.addEventListener("click", () => $("importFileInput").click());
+    $("importFileInput")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        STATE = { ...defaultState(), ...parsed };
+        saveState();
+        renderStudy();
+        buildDrillQueue(false);
+        renderLabs();
+        showToast("Progress imported ✓");
+      } catch {
+        showToast("Invalid backup file.");
+      }
+      e.target.value = "";
+    });
+
+    $("btnResetProgress")?.addEventListener("click", () => {
+      if (!confirm("Reset all studied topics, drill stats, and lab checkboxes?")) return;
+      STATE = defaultState();
+      saveState();
+      renderStudy();
+      buildDrillQueue(false);
+      renderLabs();
+      showToast("Progress reset.");
+    });
+
+    renderStats();
+    renderStudy();
+    buildDrillQueue(false);
+    renderReference();
+    renderLabs();
+  }
+
+  init();
+})();
