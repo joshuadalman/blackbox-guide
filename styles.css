@@ -109,6 +109,58 @@ body {
 
 .shell { max-width: 1040px; margin: 0 auto; padding: 16px 16px 48px; }
 
+/* Slim Daily Goal Strip & Activity Calendar (Built to Last Style) */
+.daily-strip-card, .daily-cal-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 11px 14px; margin-bottom: 12px;
+}
+.daily-slim-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+}
+.daily-slim-label { font-size: 0.88rem; font-weight: 800; }
+.daily-slim-sub { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+.daily-slim-count { font-size: 0.96rem; font-weight: 900; color: var(--ink); }
+.daily-slim-count span { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+.daily-slim-count.is-hit, .daily-slim-count.is-hit span { color: var(--primary); }
+.daily-slim-bar {
+  height: 7px; border-radius: 999px; background: var(--surface-2);
+  overflow: hidden; margin: 7px 0 9px;
+}
+.daily-slim-fill {
+  height: 100%; background: var(--accent); border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.daily-slim-fill.is-hit { background: var(--primary); }
+.daily-slim-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+
+.cal-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px;
+}
+.cal-dow {
+  text-align: center; font-size: 0.68rem; font-weight: 800;
+  color: var(--muted); text-transform: uppercase; padding-bottom: 2px;
+}
+.cal-cell {
+  border: 1px solid var(--border); background: var(--bg); color: var(--ink);
+  border-radius: 8px; padding: 6px 2px; min-height: 42px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  cursor: pointer; font: inherit;
+}
+.cal-cell.empty { border-color: transparent; background: transparent; cursor: default; }
+.cal-cell.today { border-color: var(--ink); font-weight: 900; }
+.cal-cell.selected { border: 2px solid var(--primary); background: var(--primary-soft); }
+.cal-cell.hit .cal-mark { color: var(--accent); font-size: 0.78rem; }
+.cal-num { font-size: 0.78rem; line-height: 1; }
+.cal-mark { font-size: 0.65rem; color: var(--primary); min-height: 12px; line-height: 1; }
+.cal-legend {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--border);
+  font-size: 0.74rem; color: var(--muted);
+}
+.cal-detail-txt { margin-left: auto; font-weight: 600; color: var(--ink); }
+
 /* Status Strip */
 .status-strip {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;

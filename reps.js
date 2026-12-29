@@ -527,12 +527,13 @@
     if (rep && rep.check(cmd, CWD)) {
       PROG.termDone[rep.id] = true;
       saveProgress();
+      if (typeof window.BLACKBOX_CREDIT === "function") window.BLACKBOX_CREDIT(1, "Terminal Rep");
       const finishedNum = TERM_IDX + 1;
       if (TERM_IDX < TERM_REPS.length - 1) {
         TERM_IDX += 1;
-        HISTORY_LINES.push({ cls: "t-ok", text: `✓ Rep ${finishedNum} (${rep.title}) complete! Moved to Rep ${TERM_IDX + 1}.` });
+        HISTORY_LINES.push({ cls: "t-ok", text: `✓ Rep ${finishedNum} (${rep.title}) complete (+1 Daily Goal)! Moved to Rep ${TERM_IDX + 1}.` });
       } else {
-        HISTORY_LINES.push({ cls: "t-ok", text: `✓ Rep ${finishedNum} complete! You finished all Terminal Reps.` });
+        HISTORY_LINES.push({ cls: "t-ok", text: `✓ Rep ${finishedNum} complete (+1 Daily Goal)! You finished all Terminal Reps.` });
       }
     }
 
@@ -692,10 +693,11 @@
         if (ok) {
           PROG.pyDone[rep.id] = true;
           saveProgress();
+          if (typeof window.BLACKBOX_CREDIT === "function") window.BLACKBOX_CREDIT(1, "Python Rep");
         }
         $("pyRepFeedback").innerHTML = `
           <div class="drill-feedback ${ok ? "ok" : "bad"}">
-            <strong>${ok ? "✓ Nailed it!" : "✗ Close — check quotes, colons (:), or parentheses"}</strong>
+            <strong>${ok ? "✓ Nailed it! (+1 Daily Goal)" : "✗ Close — check quotes, colons (:), or parentheses"}</strong>
             ${!ok ? `<div style="margin-top:4px;">Pattern: <code class="mono">${esc(rep.pattern)}</code></div>` : ""}
             <div style="margin-top:6px;">${esc(rep.explain)}</div>
           </div>`;

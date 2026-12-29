@@ -7,7 +7,9 @@
     studied: {},      // lessonId -> true
     notes: {},        // lessonId -> string
     drillStats: {},   // drillId -> { attempts, correct, lastWrong }
-    labs: {}          // labId -> { offense, logs, patched }
+    labs: {},         // labId -> { offense, logs, patched }
+    dailyGoal: { label: "Daily Reps", target: 10 },
+    dailyLog: {}      // "YYYY-MM-DD" -> [{ pts, reason, auto }]
   });
 
   function loadState() {
@@ -22,6 +24,22 @@
   }
 
   let STATE = loadState();
+  if (!STATE.dailyGoal) STATE.dailyGoal = { label: "Daily Reps", target: 10 };
+  if (!STATE.dailyLog) STATE.dailyLog = {};
+
+  function todayISO() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  let SELECTED_ISO = todayISO();
+  let CAL_OPEN = false;
+  let CAL_MODE = "week"; // "week" | "month"
+  let CAL_YEAR = new Date().getFullYear();
+  let CAL_MONTH = new Date().getMonth();
   let ACTIVE_PHASE = "phase1";
   let ACTIVE_DRILL_TRACK = "all";
   let ACTIVE_REF_CAT = "all";
@@ -62,6 +80,202 @@
     }
   }
 
+  // ==================== DAILY GOAL & ACTIVITY CALENDAR ====================
+  function getDayEntries(iso) {
+    const list = STATE.dailyLog?.[iso];
+    return Array.isArray(list) ? list : [];
+  }
+  function getDayTotal(iso) {
+    return getDayEntries(iso).reduce((sum, e) => sum + Number(e.pts || 0), 0);
+  }
+  function addDailyPoints(pts, reason, auto = false, overrideIso = null) {
+    const n = Math.max(1, Math.round(Number(pts || 1)));
+    const iso = overrideIso || (auto ? todayISO() : SELECTED_ISO);
+    if (!STATE.dailyLog) STATE.dailyLog = {};
+    if (!Array.isArray(STATE.dailyLog[iso])) STATE.dailyLog[iso] = [];
+    STATE.dailyLog[iso].push({ pts: n, reason: String(reason || "Study"), auto: Boolean(auto) });
+    saveState();
+    renderDailyAndCalendar();
+  }
+  function undoDailyPoints(iso) {
+    const list = getDayEntries(iso);
+    if (!list.length) return;
+    list.pop();
+    if (!list.length) delete STATE.dailyLog[iso];
+    saveState();
+    renderDailyAndCalendar();
+    showToast("Undid last daily entry.");
+  }
+  window.BLACKBOX_CREDIT = (pts = 1, reason = "Rep") => addDailyPoints(pts, reason, true, todayISO());
+
+  function fmtShortDate(iso) {
+    const d = new Date(`${iso}T12:00:00`);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
+  function renderDailyAndCalendar() {
+    const strip = $("bbxDailyStrip");
+    const cal = $("bbxCalCard");
+    if (!strip) return;
+
+    const goal = Math.max(1, Number(STATE.dailyGoal?.target || 10));
+    const label = String(STATE.dailyGoal?.label || "Daily Reps").trim() || "Daily Reps";
+    const today = todayISO();
+    const isToday = SELECTED_ISO === today;
+    const entries = getDayEntries(SELECTED_ISO);
+    const total = entries.reduce((s, e) => s + Number(e.pts || 0), 0);
+    const autoPts = entries.filter((e) => e.auto).reduce((s, e) => s + Number(e.pts || 0), 0);
+    const pct = Math.min(100, Math.round((total / goal) * 100));
+    const hit = total >= goal;
+
+    strip.innerHTML = `
+      <div class="daily-slim-top">
+        <div class="daily-slim-label">
+          ${esc(label)}${isToday ? "" : ` <span class="daily-slim-sub">· ${esc(fmtShortDate(SELECTED_ISO))}</span>`}${autoPts > 0 ? ` <span class="daily-slim-sub">(+${autoPts} app)</span>` : ""}
+        </div>
+        <div class="daily-slim-count mono ${hit ? "is-hit" : ""}">${total}<span> / ${goal}${hit ? " ★" : ""}</span></div>
+      </div>
+      <div class="daily-slim-bar">
+        <div class="daily-slim-fill ${hit ? "is-hit" : ""}" style="width:${pct}%;"></div>
+      </div>
+      <div class="daily-slim-actions">
+        <div class="row" style="gap:5px;flex-wrap:wrap;">
+          <button class="btn btn-xs btn-primary mono" type="button" data-daily-add="1">+1</button>
+          <button class="btn btn-xs btn-primary mono" type="button" data-daily-add="2">+2</button>
+          <button class="btn btn-xs btn-primary mono" type="button" data-daily-add="5">+5</button>
+          ${entries.length ? `<button class="btn btn-xs" type="button" id="btnDailyUndo">Undo</button>` : ""}
+          ${!isToday ? `<button class="btn btn-xs" type="button" id="btnDailyToday">Today</button>` : ""}
+        </div>
+        <button class="btn btn-xs" type="button" id="btnToggleCal">${CAL_OPEN ? "Calendar ▴" : "Calendar ▾"}</button>
+      </div>`;
+
+    strip.querySelectorAll("[data-daily-add]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const n = Number(b.dataset.dailyAdd || 1);
+        addDailyPoints(n, "Manual Study", false, SELECTED_ISO);
+        showToast(`+${n} ${label} ✓`);
+      });
+    });
+    $("btnDailyUndo")?.addEventListener("click", () => undoDailyPoints(SELECTED_ISO));
+    $("btnDailyToday")?.addEventListener("click", () => {
+      SELECTED_ISO = today;
+      const now = new Date();
+      CAL_YEAR = now.getFullYear();
+      CAL_MONTH = now.getMonth();
+      renderDailyAndCalendar();
+    });
+    $("btnToggleCal")?.addEventListener("click", () => {
+      CAL_OPEN = !CAL_OPEN;
+      renderDailyAndCalendar();
+    });
+
+    if (!cal) return;
+    if (!CAL_OPEN) {
+      cal.style.display = "none";
+      return;
+    }
+    cal.style.display = "block";
+
+    const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    let cells = [];
+    let title = "";
+
+    if (CAL_MODE === "week") {
+      const anchor = new Date(`${SELECTED_ISO}T12:00:00`);
+      const monOffset = (anchor.getDay() + 6) % 7;
+      const mon = new Date(anchor);
+      mon.setDate(anchor.getDate() - monOffset);
+      const sun = new Date(mon);
+      sun.setDate(mon.getDate() + 6);
+      title = `${mon.toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${sun.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(mon);
+        d.setDate(mon.getDate() + i);
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        cells.push({ iso, num: d.getDate(), outside: false });
+      }
+    } else {
+      const first = new Date(CAL_YEAR, CAL_MONTH, 1);
+      title = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+      const lead = (first.getDay() + 6) % 7;
+      const daysInMo = new Date(CAL_YEAR, CAL_MONTH + 1, 0).getDate();
+      for (let i = 0; i < lead; i++) cells.push({ empty: true });
+      for (let day = 1; day <= daysInMo; day++) {
+        const iso = `${CAL_YEAR}-${String(CAL_MONTH + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        cells.push({ iso, num: day, outside: false });
+      }
+    }
+
+    const selSummary = entries.length
+      ? `${fmtShortDate(SELECTED_ISO)}: ${total} / ${goal} (${entries.slice(-3).map((e) => `+${e.pts} ${e.reason}`).join(", ")})`
+      : `${fmtShortDate(SELECTED_ISO)}: No reps logged yet.`;
+
+    cal.innerHTML = `
+      <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <div class="row" style="gap:6px;">
+          <button class="btn btn-xs" id="btnCalPrev" type="button">←</button>
+          <strong style="font-size:0.84rem;">${esc(title)}</strong>
+          <button class="btn btn-xs" id="btnCalNext" type="button">→</button>
+        </div>
+        <div class="pill-group" role="group" aria-label="Calendar Range">
+          <button class="pill-btn ${CAL_MODE === "week" ? "active" : ""}" id="btnCalWeek" type="button">Week</button>
+          <button class="pill-btn ${CAL_MODE === "month" ? "active" : ""}" id="btnCalMonth" type="button">Month</button>
+        </div>
+      </div>
+      <div class="cal-grid">
+        ${dayNames.map((n) => `<div class="cal-dow">${n}</div>`).join("")}
+        ${cells.map((c) => {
+          if (c.empty) return `<div class="cal-cell empty"></div>`;
+          const tot = getDayTotal(c.iso);
+          const isHit = tot >= goal;
+          const hasAny = tot > 0;
+          const isSel = c.iso === SELECTED_ISO;
+          const isT = c.iso === today;
+          return `
+            <button type="button" class="cal-cell ${isSel ? "selected" : ""} ${isT ? "today" : ""} ${isHit ? "hit" : ""}" data-cal-iso="${esc(c.iso)}">
+              <span class="cal-num mono">${c.num}</span>
+              <span class="cal-mark">${isHit ? "★" : hasAny ? "●" : ""}</span>
+            </button>`;
+        }).join("")}
+      </div>
+      <div class="cal-legend">
+        <span><strong style="color:var(--accent);">★</strong> Goal Hit (${goal}+)</span>
+        <span><strong style="color:var(--primary);">●</strong> Active</span>
+        <span class="cal-detail-txt">${esc(selSummary)}</span>
+      </div>`;
+
+    $("btnCalWeek")?.addEventListener("click", () => { CAL_MODE = "week"; renderDailyAndCalendar(); });
+    $("btnCalMonth")?.addEventListener("click", () => { CAL_MODE = "month"; renderDailyAndCalendar(); });
+    $("btnCalPrev")?.addEventListener("click", () => {
+      if (CAL_MODE === "week") {
+        const d = new Date(`${SELECTED_ISO}T12:00:00`);
+        d.setDate(d.getDate() - 7);
+        SELECTED_ISO = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      } else {
+        CAL_MONTH -= 1;
+        if (CAL_MONTH < 0) { CAL_MONTH = 11; CAL_YEAR -= 1; }
+      }
+      renderDailyAndCalendar();
+    });
+    $("btnCalNext")?.addEventListener("click", () => {
+      if (CAL_MODE === "week") {
+        const d = new Date(`${SELECTED_ISO}T12:00:00`);
+        d.setDate(d.getDate() + 7);
+        SELECTED_ISO = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      } else {
+        CAL_MONTH += 1;
+        if (CAL_MONTH > 11) { CAL_MONTH = 0; CAL_YEAR += 1; }
+      }
+      renderDailyAndCalendar();
+    });
+    cal.querySelectorAll("[data-cal-iso]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        SELECTED_ISO = btn.dataset.calIso;
+        renderDailyAndCalendar();
+      });
+    });
+  }
+
   // ==================== STATS ====================
   function getWeakDrillIds() {
     return DATA.drills
@@ -73,32 +287,16 @@
   }
 
   function renderStats() {
-    const studiedCount = DATA.lessons.filter((l) => STATE.studied[l.id]).length;
-    $("statTopics").textContent = `${studiedCount} / ${DATA.lessons.length}`;
-
-    let attempts = 0;
-    let correct = 0;
-    Object.values(STATE.drillStats).forEach((s) => {
-      attempts += Number(s.attempts || 0);
-      correct += Number(s.correct || 0);
-    });
-    $("statAccuracy").textContent = attempts > 0 ? `${Math.round((correct / attempts) * 100)}% (${correct}/${attempts})` : "—";
-
     const weakCount = getWeakDrillIds().length;
-    $("statWeak").textContent = String(weakCount);
     const badge = $("navWeakBadge");
-    if (weakCount > 0) {
-      badge.textContent = String(weakCount);
-      badge.style.display = "inline-block";
-    } else {
-      badge.style.display = "none";
+    if (badge) {
+      if (weakCount > 0) {
+        badge.textContent = String(weakCount);
+        badge.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+      }
     }
-
-    const labsDone = DATA.labs.filter((lab) => {
-      const st = STATE.labs[lab.id];
-      return st && st.offense && st.logs && st.patched;
-    }).length;
-    $("statLabs").textContent = `${labsDone} / ${DATA.labs.length}`;
   }
 
   // ==================== TABS ====================
@@ -262,6 +460,7 @@
       lastWrong: !isCorrect
     };
     saveState();
+    addDailyPoints(1, "Drill", true, todayISO());
   }
 
   function normalizeCmd(str) {
@@ -518,8 +717,9 @@
         });
         const fb = $(`chkFb-${lid}`);
         if (fb) {
-          fb.innerHTML = `<div class="drill-feedback ${ok ? "ok" : "bad"}"><strong>${ok ? "✓ Locked in!" : "✗ Review this takeaway:"}</strong> ${esc(lesson.check.why)}</div>`;
+          fb.innerHTML = `<div class="drill-feedback ${ok ? "ok" : "bad"}"><strong>${ok ? "✓ Locked in! (+1 Daily Goal)" : "✗ Review this takeaway:"}</strong> ${esc(lesson.check.why)}</div>`;
         }
+        addDailyPoints(1, "Quick Check", true, todayISO());
         return;
       }
       const head = e.target.closest("[data-toggle-lesson]");
@@ -532,11 +732,12 @@
     $("studyList")?.addEventListener("change", (e) => {
       const chk = e.target.closest("[data-mark-studied]");
       if (!chk) return;
+      const wasDone = Boolean(STATE.studied[chk.dataset.markStudied]);
       STATE.studied[chk.dataset.markStudied] = chk.checked;
       saveState();
+      if (chk.checked && !wasDone) addDailyPoints(2, "Chapter", true, todayISO());
       const card = chk.closest(".lesson-card");
       card?.classList.toggle("is-done", chk.checked);
-      // Update Phase progress pill cleanly without closing the open chapter
       const openIds = new Set([...document.querySelectorAll(".lesson-card.open")].map((c) => c.dataset.lesson));
       renderStudy();
       openIds.forEach((id) => {
@@ -591,13 +792,27 @@
       const id = chk.dataset.labChk;
       const part = chk.dataset.labPart;
       if (!STATE.labs[id]) STATE.labs[id] = { offense: false, logs: false, patched: false };
+      const was = Boolean(STATE.labs[id][part]);
       STATE.labs[id][part] = chk.checked;
       saveState();
+      if (chk.checked && !was) addDailyPoints(2, "Lab", true, todayISO());
       renderLabs();
     });
 
     // Settings modal
-    $("btnOpenSettings")?.addEventListener("click", () => $("settingsModal").classList.add("open"));
+    $("btnOpenSettings")?.addEventListener("click", () => {
+      if ($("inputDailyGoalLabel")) $("inputDailyGoalLabel").value = STATE.dailyGoal?.label || "Daily Reps";
+      if ($("inputDailyGoalTarget")) $("inputDailyGoalTarget").value = Number(STATE.dailyGoal?.target || 10);
+      $("settingsModal").classList.add("open");
+    });
+    $("btnSaveDailyGoal")?.addEventListener("click", () => {
+      const lbl = ($("inputDailyGoalLabel")?.value || "").trim() || "Daily Reps";
+      const tgt = Math.max(1, Math.min(500, Math.round(Number($("inputDailyGoalTarget")?.value || 10))));
+      STATE.dailyGoal = { label: lbl, target: tgt };
+      saveState();
+      renderDailyAndCalendar();
+      showToast(`Daily Goal set to ${tgt} ${lbl} ✓`);
+    });
     document.querySelectorAll("[data-close]").forEach((b) => {
       b.addEventListener("click", () => $(b.dataset.close)?.classList.remove("open"));
     });
@@ -656,6 +871,7 @@
     });
 
     renderStats();
+    renderDailyAndCalendar();
     renderStudy();
     buildDrillQueue(false);
     renderReference();

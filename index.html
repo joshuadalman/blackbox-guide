@@ -21,7 +21,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="app-icon.png?v=2" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" />
-  <link rel="stylesheet" href="styles.css?v=2.0" />
+  <link rel="stylesheet" href="styles.css?v=2.1" />
 </head>
 <body>
   <header class="topbar">
@@ -56,25 +56,9 @@
   </header>
 
   <main class="shell">
-    <!-- Compact Progress Overview Strip -->
-    <section class="status-strip" aria-label="Study Progress">
-      <div class="stat-cell">
-        <span class="stat-lbl">Topics Studied</span>
-        <span class="stat-val mono" id="statTopics">0 / 0</span>
-      </div>
-      <div class="stat-cell">
-        <span class="stat-lbl">Drill Accuracy</span>
-        <span class="stat-val mono" id="statAccuracy">—</span>
-      </div>
-      <div class="stat-cell">
-        <span class="stat-lbl">Weak Drills</span>
-        <span class="stat-val mono" id="statWeak">0</span>
-      </div>
-      <div class="stat-cell">
-        <span class="stat-lbl">Local Labs Done</span>
-        <span class="stat-val mono" id="statLabs">0 / 0</span>
-      </div>
-    </section>
+    <!-- Slim Daily Goal Strip + Activity Calendar (Built to Last Rhythm) -->
+    <section class="daily-strip-card" id="bbxDailyStrip" aria-label="Daily Study Goal"></section>
+    <section class="daily-cal-card" id="bbxCalCard" style="display:none;" aria-label="Activity Calendar"></section>
 
     <!-- ==================== TAB 1: LEARN (4-PHASE MASTERY ROADMAP) ==================== -->
     <section class="tab-panel active" id="tab-study">
@@ -186,7 +170,7 @@
         <div>
           <h2 class="card-title">Settings</h2>
           <div class="ver-line">
-            <span class="badge mono" id="ddVersionBadge">v2.0</span>
+            <span class="badge mono" id="ddVersionBadge">v2.1</span>
             <span class="ver-date">Updated Dec 29, 2026</span>
           </div>
         </div>
@@ -223,6 +207,15 @@
               <button class="pill-btn" id="btnDensityComfortable" type="button">Comfortable</button>
             </div>
           </div>
+          <div style="padding-top:10px;border-top:1px solid var(--border);">
+            <strong style="font-size:0.88rem;">Daily Goal</strong>
+            <div style="font-size:0.74rem;color:var(--muted);margin-bottom:8px;">Reps, drills, chapters &amp; labs count automatically toward your daily target.</div>
+            <div class="row" style="gap:8px;flex-wrap:wrap;">
+              <input type="text" id="inputDailyGoalLabel" class="search-input" style="flex:1;min-width:130px;padding:6px 9px;font-size:0.84rem;" placeholder="Daily Reps" />
+              <input type="number" id="inputDailyGoalTarget" class="search-input mono" style="width:84px;padding:6px 9px;font-size:0.84rem;" min="1" max="500" value="10" />
+              <button class="btn btn-primary btn-sm" id="btnSaveDailyGoal" type="button">Save</button>
+            </div>
+          </div>
         </div>
 
         <div class="card-soft row-between" style="align-items:center;gap:10px;">
@@ -237,8 +230,8 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="curriculum.js?v=2.0"></script>
-  <script src="app.js?v=2.0"></script>
-  <script src="reps.js?v=2.0"></script>
+  <script src="curriculum.js?v=2.1"></script>
+  <script src="app.js?v=2.1"></script>
+  <script src="reps.js?v=2.1"></script>
 </body>
 </html>
