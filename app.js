@@ -111,23 +111,27 @@
     });
   }
 
-  // ==================== STUDY TAB ====================
+  // ==================== STUDY TAB (GROUPED BASIC -> CORE -> APPLIED) ====================
   function renderStudy() {
-    const list = DATA.lessons.filter((l) => ACTIVE_STUDY_TRACK === "all" || l.track === ACTIVE_STUDY_TRACK);
     const box = $("studyList");
-    box.innerHTML = list.map((l) => {
+    const tracksToShow = ACTIVE_STUDY_TRACK === "all"
+      ? (DATA.trackOrder || Object.keys(DATA.tracks))
+      : [ACTIVE_STUDY_TRACK];
+
+    const renderLessonCard = (l) => {
       const done = Boolean(STATE.studied[l.id]);
       const note = STATE.notes[l.id] || "";
+      const lvlCls = l.level === "Basic" ? "badge-good" : (l.level === "Core" ? "badge-accent" : "");
       return `
         <article class="lesson-card ${done ? "is-done" : ""}" data-lesson="${esc(l.id)}">
           <div class="lesson-summary" data-toggle-lesson="${esc(l.id)}">
             <div>
-              <div class="lesson-title">${esc(l.title)}</div>
-              <div class="lesson-meta">
-                <span class="badge badge-accent">${esc(DATA.tracks[l.track] || l.track)}</span>
+              <div class="lesson-meta" style="margin-top:0;margin-bottom:4px;">
+                <span class="badge ${lvlCls} mono">Step ${esc(l.step || 1)} · ${esc(l.level || "Basic")}</span>
                 ${done ? `<span class="badge badge-good">✓ Studied</span>` : ""}
               </div>
-              <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">${esc(l.summary)}</div>
+              <div class="lesson-title">${esc(l.title)}</div>
+              <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">${esc(l.summary)}</div>
             </div>
             <span class="mono" style="color:var(--muted);font-weight:800;">▾</span>
           </div>
@@ -154,11 +158,29 @@
                 <input type="checkbox" data-mark-studied="${esc(l.id)}" ${done ? "checked" : ""} />
                 <span>Mark topic studied</span>
               </label>
-              <span style="font-size:0.74rem;color:var(--muted);">Your notes save automatically</span>
+              <span style="font-size:0.74rem;color:var(--muted);">Notes save automatically</span>
             </div>
             <textarea class="lesson-note-box" data-lesson-note="${esc(l.id)}" placeholder="Write what clicked, commands you tested, or questions to revisit...">${esc(note)}</textarea>
           </div>
         </article>`;
+    };
+
+    box.innerHTML = tracksToShow.map((trackKey) => {
+      const lessons = DATA.lessons
+        .filter((l) => l.track === trackKey)
+        .sort((a, b) => Number(a.step || 0) - Number(b.step || 0));
+      if (!lessons.length) return "";
+      const doneCnt = lessons.filter((l) => STATE.studied[l.id]).length;
+      return `
+        <div class="track-section">
+          <div class="track-section-head">
+            <span class="track-section-title">${esc(DATA.tracks[trackKey] || trackKey)}</span>
+            <span class="badge mono">${doneCnt} / ${lessons.length} studied</span>
+          </div>
+          <div class="stack" style="gap:8px;">
+            ${lessons.map(renderLessonCard).join("")}
+          </div>
+        </div>`;
     }).join("");
   }
 

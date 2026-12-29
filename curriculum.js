@@ -1,294 +1,413 @@
-// Blackbox Field Guide — Real-World Security, Networking, Packet, Terminal & Python Curriculum
+// Blackbox Field Guide v1.3 — Ordered Basic -> Core -> Applied Curriculum & Language Cheat Sheets
 window.BLACKBOX_DATA = {
   tracks: {
-    networking: "Networking & Packets",
-    terminal: "Terminal & Tools",
-    python: "Python",
-    secops: "Offense & Defense",
-    hardware: "Hardware & Physical"
+    terminal: "1. Terminal & Linux",
+    networking: "2. Networking & Packets",
+    python: "3. Python",
+    webcode: "4. Web & Code (HTML/JS/SQL)",
+    secops: "5. Offense & Defense",
+    hardware: "6. Hardware & Physical"
   },
 
+  trackOrder: ["terminal", "networking", "python", "webcode", "secops", "hardware"],
+
   lessons: [
+    // ==================== TRACK 1: TERMINAL & LINUX (BASIC -> APPLIED) ====================
+    {
+      id: "term-basics",
+      track: "terminal",
+      level: "Basic",
+      step: 1,
+      title: "Terminal Basics: Where Am I & Moving Around",
+      summary: "The 5 commands you use every single minute in macOS/Linux Terminal.",
+      points: [
+        "pwd = Print Working Directory (tells you the exact folder you are standing in right now).",
+        "ls lists files in your folder. ls -la lists ALL files (including hidden dot-files) with permissions and sizes.",
+        "cd <folder> moves into a folder. cd .. moves up one folder. cd ~ jumps back to your home folder.",
+        "cat <file> prints a small file. tail -n 10 <file> prints the last 10 lines (and tail -f watches a live log file update in real time)."
+      ],
+      codeLabel: "Daily Terminal Navigation",
+      code: `pwd                          # /Users/jdalman
+cd ~/Blackbox/Labs           # jump to your Labs folder
+ls -la                       # list everything including hidden files
+tail -n 10 access.log        # read the last 10 lines of a log`,
+      tryCmd: "pwd && ls -la ~/Blackbox"
+    },
+    {
+      id: "term-curl-nmap",
+      track: "terminal",
+      level: "Core",
+      step: 2,
+      title: "curl, grep & nmap: Seeing What the Browser Hides",
+      summary: "Search files fast with grep, fetch raw HTTP with curl, and check local ports with nmap.",
+      points: [
+        "grep '404' access.log filters a file to only lines matching '404'. Add -E to match multiple words: grep -E '401|403|500' access.log.",
+        "curl -i shows raw HTTP status + response headers + body. On macOS zsh, ALWAYS put quotes around URLs containing '?' (e.g., \"http://127.0.0.1:8888/echo?test=1\").",
+        "nmap -sV probes open ports on authorized targets to identify the exact software version listening there.",
+        "Pipe symbol (|): Sends the output of the command on the left directly into the command on the right (e.g., cat access.log | grep 403)."
+      ],
+      codeLabel: "Essential Terminal Recon & Filtering",
+      code: `# Filter error lines from a log
+grep -E "401|403|500" ~/Blackbox/Labs/access.log
+
+# Pull raw headers + body (quoted because of '?')
+curl -i "http://127.0.0.1:8888/echo?test=1"
+
+# Scan local lab port only
+nmap -sV -p 8888 127.0.0.1`,
+      tryCmd: 'curl -i "http://127.0.0.1:8888/echo?test=1"'
+    },
+    {
+      id: "term-wireshark-logs",
+      track: "terminal",
+      level: "Applied",
+      step: 3,
+      title: "Packet Capture (tcpdump / Wireshark) & Live Log Triage",
+      summary: "Capture raw traffic on your Mac loopback interface and inspect real evidence.",
+      points: [
+        "tcpdump captures raw packets straight from Terminal into a .pcap file you open in Wireshark. On macOS, localhost uses interface lo0.",
+        "lsof -nP -iTCP -sTCP:LISTEN shows every program currently listening on your Mac — always verify local apps show 127.0.0.1, NOT *.",
+        "Wireshark display filters narrow thousands of packets to one signal: http, tcp.port == 8888, http.response.code >= 400, dns."
+      ],
+      codeLabel: "Capture Local Packets + Check Open Mac Ports",
+      code: `# Check what ports YOUR Mac is listening on
+lsof -nP -iTCP -sTCP:LISTEN
+
+# Capture local lab packets into a .pcap file (Ctrl+C to stop)
+sudo tcpdump -i lo0 -w ~/Blackbox/PCAPs/lab2.pcap port 8888`,
+      tryCmd: "lsof -nP -iTCP -sTCP:LISTEN"
+    },
+
+    // ==================== TRACK 2: NETWORKING & PACKETS (BASIC -> APPLIED) ====================
+    {
+      id: "net-dns-ip-cidr",
+      track: "networking",
+      level: "Basic",
+      step: 1,
+      title: "IP Addresses, Loopback (127.0.0.1) & DNS",
+      summary: "Know immediately whether an IP is your own Mac, home Wi-Fi, or the public internet.",
+      points: [
+        "Loopback (127.0.0.1 / localhost): Traffic never leaves your Mac. Safe for local labs — nobody on Wi-Fi or the internet can reach 127.0.0.1.",
+        "Private LAN Ranges (home/office only): 10.0.0.0/8, 172.16.0.0/12, and 192.168.0.0/16.",
+        "CIDR (/24) tells you network size: 192.168.1.0/24 holds 254 host devices (.1 through .254).",
+        "DNS (port 53) translates domain names (example.com) into IP addresses."
+      ],
+      codeLabel: "DNS Lookup & Local Socket Check",
+      code: `dig +short example.com A
+lsof -nP -iTCP -sTCP:LISTEN`,
+      tryCmd: "dig +short example.com A"
+    },
     {
       id: "net-tcp-handshake",
       track: "networking",
-      title: "TCP 3-Way Handshake & How Ports Actually Work",
-      summary: "What actually crosses the wire when you connect to a server — and how nmap tells open vs closed vs filtered.",
+      level: "Core",
+      step: 2,
+      title: "Ports & The TCP 3-Way Handshake",
+      summary: "How computers open a connection and how nmap tells open vs closed vs filtered.",
       points: [
-        "An IP address gets your packet to the right machine; a Port (0–65535) hands it to the exact program listening there (e.g., 80/443 web, 22 SSH, 53 DNS, 8888 local range).",
-        "TCP builds a reliable session in 3 packets: SYN (client asks to connect) → SYN-ACK (server says port is open) → ACK (client confirms).",
-        "If a port is closed, the server replies with RST (Reset). If a firewall drops your packet silently, you get nothing back (nmap calls this 'filtered').",
-        "UDP (like DNS port 53) sends packets with no handshake — faster, no built-in receipt."
+        "IP = building address; Port (0–65535) = apartment door (22 SSH, 53 DNS, 80 HTTP, 443 HTTPS, 8888 Local Lab).",
+        "TCP Handshake: Client sends SYN → Server replies SYN-ACK (open!) → Client sends ACK.",
+        "Closed port: Server immediately replies RST (Reset). Filtered port: Firewall silently drops the packet (no reply).",
+        "UDP (like DNS) sends packets with no handshake — faster, no built-in receipt."
       ],
-      codeLabel: "Real tcpdump Output — Local TCP Handshake on Port 8888",
-      code: `11:02:14.101 IP 127.0.0.1.54321 > 127.0.0.1.8888: Flags [S], seq 1000, length 0
-11:02:14.101 IP 127.0.0.1.8888 > 127.0.0.1.54321: Flags [S.], seq 2000, ack 1001, length 0
-11:02:14.101 IP 127.0.0.1.54321 > 127.0.0.1.8888: Flags [.], ack 2001, length 0`,
+      codeLabel: "Real tcpdump Output — 3-Way Handshake on Port 8888",
+      code: `11:02:14.101 IP 127.0.0.1.54321 > 127.0.0.1.8888: Flags [S], seq 1000
+11:02:14.101 IP 127.0.0.1.8888 > 127.0.0.1.54321: Flags [S.], seq 2000, ack 1001
+11:02:14.101 IP 127.0.0.1.54321 > 127.0.0.1.8888: Flags [.], ack 2001`,
       tryCmd: "nmap -sV -p 8888 127.0.0.1"
     },
     {
       id: "net-http-anatomy",
       track: "networking",
-      title: "Reading Raw HTTP Requests & Responses",
-      summary: "Every web bug bounty happens inside HTTP text. Learn to read every line raw without guessing.",
+      level: "Applied",
+      step: 3,
+      title: "Reading Raw HTTP Requests, Headers & Status Codes",
+      summary: "Every web bug bounty happens inside raw HTTP text. Read every line without guessing.",
       points: [
-        "An HTTP Request has 4 parts: Request Line (GET /api/orders/101 HTTP/1.1), Headers (Host, Cookie, Authorization, User-Agent), a blank line, and an optional Body (POST JSON/form data).",
-        "An HTTP Response has: Status Line (HTTP/1.1 200 OK), Response Headers (Server, Set-Cookie, Content-Type, Location), a blank line, and the Response Body.",
-        "Status families: 2xx = succeeded, 3xx = redirect (check Location header!), 4xx = client/auth error (401 unauthenticated, 403 forbidden, 404 not found), 5xx = server crashed (huge clue when testing SQLi/input bugs)."
+        "Request = Method & Path (GET /items HTTP/1.1) + Headers (Host, Cookie, User-Agent) + Blank line + Optional Body.",
+        "Response = Status Line (HTTP/1.1 200 OK) + Headers (Server, Set-Cookie, Content-Type) + Blank line + Body.",
+        "Status codes: 200 OK, 301/302 Redirect, 401 Not Logged In, 403 Forbidden, 404 Not Found, 500 Server Error."
       ],
-      codeLabel: "Raw HTTP Request & Response (curl -i)",
-      code: `GET /api/orders/101 HTTP/1.1
+      codeLabel: "Raw HTTP Exchange (curl -i)",
+      code: `GET /cookie-demo HTTP/1.1
 Host: 127.0.0.1:8888
-Cookie: session=eyJ1c2VyIjogImFsZXgiLCAicm9sZSI6ICJ1c2VyIn0=
 
 HTTP/1.1 200 OK
-Server: BlackboxRange/1.0 Python/3.14
+Server: BlackboxLab/1.0
 Content-Type: application/json
-X-Debug-Hint: internal-v1
-
-{"order_id": 101, "owner": "alex", "total": 49.99}`,
-      tryCmd: "curl -i http://127.0.0.1:8888/"
+Set-Cookie: lab_session=demo123; Path=/; HttpOnly; SameSite=Lax`,
+      tryCmd: "curl -i http://127.0.0.1:8888/cookie-demo"
     },
-    {
-      id: "net-dns-ip-cidr",
-      track: "networking",
-      title: "IP Addresses, Private Ranges, Loopback & DNS",
-      summary: "Know immediately whether an IP is your own laptop, your home hotspot, or a public internet server.",
-      points: [
-        "Loopback (127.0.0.1 / localhost): Traffic never leaves your Mac. Safe for local labs — nobody on Wi-Fi or the internet can reach a server bound strictly to 127.0.0.1.",
-        "RFC 1918 Private Ranges (never routable on the public internet): 10.0.0.0/8, 172.16.0.0/12, and 192.168.0.0/16.",
-        "CIDR notation (/24, /16) tells you how many bits are fixed for the network. A /24 (e.g., 192.168.1.0/24) has 254 usable host IPs (.1 to .254).",
-        "DNS (port 53) translates human domain names into IPs. In recon, DNS records (A, CNAME, TXT, MX) reveal cloud providers, mail servers, and forgotten subdomains."
-      ],
-      codeLabel: "Checking DNS & Listening Sockets on macOS",
-      code: `# See what IP a domain resolves to
-dig +short example.com A
 
-# See which ports YOUR Mac is currently listening on (Blue Team check!)
-lsof -nP -iTCP -sTCP:LISTEN`,
-      tryCmd: "lsof -nP -iTCP -sTCP:LISTEN"
-    },
+    // ==================== TRACK 3: PYTHON (BASIC -> APPLIED) ====================
     {
-      id: "term-curl-nmap",
-      track: "terminal",
-      title: "curl & nmap: Seeing What the Browser Hides",
-      summary: "Browsers silently follow redirects, hide headers, and format HTML. Your terminal shows the raw truth.",
-      points: [
-        "curl -i shows response headers + body. curl -v shows the full TLS handshake + your outgoing request headers + server response.",
-        "curl -X POST -H 'Content-Type: application/json' -d '{\"user\":\"alex\"}' lets you craft exact API calls without touching a browser.",
-        "nmap -sV probes open ports to identify the exact software version running behind them.",
-        "Rule of thumb: ONLY run nmap against 127.0.0.1, your own devices, or explicit in-scope bug bounty targets that allow scanning."
-      ],
-      codeLabel: "Essential Terminal Recon Commands",
-      code: `# Show status + headers + body
-curl -i http://127.0.0.1:8888/robots.txt
-
-# Send a custom Cookie header
-curl -i -H "Cookie: session=eyJ1c2VyIjogImFsZXgiLCAicm9sZSI6ICJhZG1pbiJ9" http://127.0.0.1:8888/api/admin
-
-# Check exact service banner on local range
-nmap -sV -p 8888 127.0.0.1`,
-      tryCmd: "curl -i http://127.0.0.1:8888/robots.txt"
-    },
-    {
-      id: "term-wireshark-logs",
-      track: "terminal",
-      title: "Reading Packets (tcpdump / Wireshark) & Server Logs",
-      summary: "Defense starts with reading raw evidence: live packets on the wire and timestamped server access logs.",
-      points: [
-        "tcpdump captures raw packets from your terminal into a .pcap file you can open in Wireshark later. On macOS, loopback traffic uses interface lo0.",
-        "Wireshark display filters narrow thousands of packets down to the exact event: http, tcp.port == 8888, http.response.code == 401, ip.addr == 10.0.0.5.",
-        "In server access logs, look for patterns: rapid 404 bursts (directory scanning), repeated 401s on /login (brute force), sequential IDs (/orders/101, 102, 103 = IDOR scraping), or SQL characters (%27, UNION, OR 1=1)."
-      ],
-      codeLabel: "Capture Local Lab Traffic + Grep Logs for Suspicious Activity",
-      code: `# Capture local range packets to a pcap file (Ctrl+C to stop)
-sudo tcpdump -i lo0 -w ~/Blackbox/PCAPs/range.pcap port 8888
-
-# Find all 401/403/500 responses in your range access log
-grep -E " (401|403|500) " ~/Blackbox/Labs/access.log`,
-      tryCmd: "tail -n 20 ~/Blackbox/Labs/access.log"
-    },
-    {
-      id: "py-http-requests",
+      id: "py-basics-vars",
       track: "python",
-      title: "Python Basics: Talking to Web Servers & Parsing JSON",
-      summary: "Why hackers write Python: automate in 10 lines what takes 100 manual clicks.",
+      level: "Basic",
+      step: 1,
+      title: "Python Basics: Variables, Strings, f-Strings & Lists",
+      summary: "Start from zero: storing values, plugging variables into text with f-strings, and looping lists.",
       points: [
-        "Python's built-in urllib.request + json modules require zero installs — you can run scripts anywhere with python3.",
-        "Dictionaries (dict) map keys to values just like JSON objects: data['owner'] pulls the 'owner' field.",
-        "Loops (for oid in range(100, 106):) let you probe endpoints cleanly, inspect status codes, and flag unexpected 200 OK responses.",
-        "Always add a timeout (timeout=5) and handle HTTPError so a single 403/404 doesn't crash your script."
+        "A variable stores data without needing type labels: host = \"127.0.0.1\" (a string = text inside quotes) and port = 8888 (an int = whole number).",
+        "An f-string (formatted string) puts the letter f right before the quotes so you can drop variables inside {curly braces}: f\"http://{host}:{port}\" becomes \"http://127.0.0.1:8888\".",
+        "A list holds multiple items in square brackets: ports = [22, 80, 443, 8888].",
+        "A for-loop walks through a list one item at a time — always ends with a colon (:) and indents the next line by 4 spaces."
       ],
-      codeLabel: "Real Python Script — Probing an API Endpoint (Standard Library)",
-      code: `import urllib.request, json
+      codeLabel: "Your First 6 Lines of Security Python",
+      code: `host = "127.0.0.1"
+ports = [22, 80, 443, 8888]
 
-for order_id in range(101, 104):
-    url = f"http://127.0.0.1:8888/api/orders/{order_id}"
-    with urllib.request.urlopen(url, timeout=3) as resp:
-        data = json.loads(resp.read().decode())
-        print(resp.status, order_id, data.get("owner"), data.get("total"))`,
+for port in ports:
+    url = f"http://{host}:{port}"
+    print("Checking:", url)`,
+      tryCmd: 'python3 -c \'host="127.0.0.1"; port=8888; print(f"http://{host}:{port}")\''
+    },
+    {
+      id: "py-dicts-files",
+      track: "python",
+      level: "Core",
+      step: 2,
+      title: "Python Core: Dicts, If-Checks & Reading Log Files",
+      summary: "Parse real web JSON responses and read server log files line-by-line.",
+      points: [
+        "A dictionary (dict) stores key:value pairs inside {curly braces} — identical to JSON: user = {\"name\": \"alex\", \"role\": \"user\"}.",
+        "Use user.get(\"role\") to safely grab a key (returns None instead of crashing if the key is missing).",
+        "Open files safely with 'with open(path) as f:' and split each log line into words using line.split().",
+        "Use Counter() from collections to tally how many times each IP or status code appears."
+      ],
+      codeLabel: "Reading & Counting Status Codes in access.log",
+      code: `from collections import Counter
+
+counts = Counter()
+with open("/Users/jdalman/Blackbox/Labs/access.log") as f:
+    for line in f:
+        parts = line.split()
+        if len(parts) >= 6:
+            status = parts[5]
+            counts[status] += 1
+
+print("Status summary:", dict(counts))`,
       tryCmd: "python3 ~/Blackbox/Tools/log_analyzer.py"
     },
     {
-      id: "py-sockets-logs",
+      id: "py-http-sockets",
       track: "python",
-      title: "Python for Defense: Port Checking & Log Anomaly Detection",
-      summary: "Write your own Blue Team tools to parse access logs and flag attacks automatically.",
+      level: "Applied",
+      step: 3,
+      title: "Python Applied: Talking to Web APIs & Checking TCP Ports",
+      summary: "Use Python's built-in standard library (zero pip installs) to make HTTP calls and test ports.",
       points: [
-        "Python's socket module lets you test if a TCP port is open (connect_ex returns 0 when the 3-way handshake succeeds).",
-        "Reading a log file line-by-line with 'with open(path) as f:' uses almost zero RAM even on huge logs.",
-        "Using collections.Counter + regular expressions (re), you can count 404s per IP or detect SQLi payloads (' OR, UNION, --) in under 25 lines of Python."
+        "urllib.request.urlopen(url, timeout=3) fetches a web endpoint straight from Python; json.loads() converts the JSON response into a dict.",
+        "socket.connect_ex((host, port)) tries a TCP handshake — returns 0 if the port is OPEN, or a non-zero error code if closed/filtered.",
+        "base64.b64decode(raw).decode() decodes Base64 tokens/cookies into readable text."
       ],
-      codeLabel: "Real Blue Team Python — Flag SQLi & Rapid 404s in a Log",
-      code: `from collections import Counter
+      codeLabel: "Real Built-In HTTP + Port Check Snippets",
+      code: `import urllib.request, json, socket
 
-bad_patterns = ["'", "union", "or 1=1", "--", "../"]
-counts = Counter()
+# 1. Fetch JSON from local lab
+with urllib.request.urlopen("http://127.0.0.1:8888/items", timeout=3) as resp:
+    data = json.loads(resp.read().decode())
+    print("Items:", len(data["items"]))
 
-with open("/Users/jdalman/Blackbox/Labs/access.log") as f:
-    for line in f:
-        low = line.lower()
-        if any(p in low for p in bad_patterns):
-            print("[ALERT SQLi/Path]", line.strip())
-        if " 404 " in line:
-            ip = line.split()[1]
-            counts[ip] += 1
-
-print("404 counts by IP:", dict(counts))`,
-      tryCmd: "python3 -c \"print(open('/Users/jdalman/Blackbox/Labs/access.log').read()[-400:])\""
+# 2. Check if port 8888 is open locally
+s = socket.socket()
+s.settimeout(0.5)
+print("Port 8888 open?", s.connect_ex(("127.0.0.1", 8888)) == 0)
+s.close()`,
+      tryCmd: "python3 -c 'import socket; s=socket.socket(); s.settimeout(0.5); print(\"8888 open:\", s.connect_ex((\"127.0.0.1\",8888))==0); s.close()'"
     },
+
+    // ==================== TRACK 4: WEB & CODE (HTML / CSS / JS / SQL) ====================
+    {
+      id: "web-html-css",
+      track: "webcode",
+      level: "Basic",
+      step: 1,
+      title: "Reading HTML & CSS Like a Security Analyst",
+      summary: "You don't need to be a designer — just know which HTML tags send data to a server.",
+      points: [
+        "HTML builds the page skeleton using <tags>. Look for <form action='/login' method='POST'>, <input name='...'>, <a href='...'>, and <script src='...'>.",
+        "Hidden form fields (<input type='hidden' name='role' value='user'>) are NOT secret — anyone can see or change them in DevTools or Burp!",
+        "CSS styles the page using selectors (#id, .class, tag). Security note: hiding a button with 'display: none' in CSS does NOT secure the backend API behind it."
+      ],
+      codeLabel: "What to Look For When Viewing Page Source",
+      code: `<!-- Always check form action, method, and hidden inputs -->
+<form action="/api/update-profile" method="POST">
+  <input type="text" name="email" />
+  <input type="hidden" name="is_admin" value="false" />
+  <button type="submit">Save</button>
+</form>
+
+<!-- Check loaded JS files for hidden API endpoints -->
+<script src="/static/app.js"></script>`,
+      tryCmd: "curl -s http://127.0.0.1:8888/ | head -n 20"
+    },
+    {
+      id: "web-js-reading",
+      track: "webcode",
+      level: "Core",
+      step: 2,
+      title: "Reading JavaScript in the Browser (APIs, Storage & Cookies)",
+      summary: "Modern sites run in JavaScript. Learn to spot API routes, tokens, and unsafe DOM writes.",
+      points: [
+        "fetch('/api/orders/101') is how browser JavaScript talks to backend APIs — searching a site's JS files for '/api/' reveals hidden endpoints.",
+        "localStorage stores key/value data in the browser permanently; document.cookie reads non-HttpOnly cookies.",
+        "Dangerous DOM sink: element.innerHTML = userInput allows HTML/JavaScript injection (XSS). Safe alternative: element.textContent = userInput."
+      ],
+      codeLabel: "Real Frontend JS Patterns You Will Read in DevTools",
+      code: `// API call revealing backend endpoint & headers
+const res = await fetch("/api/orders/101", {
+  method: "GET",
+  headers: { "Authorization": "Bearer " + localStorage.getItem("token") }
+});
+const data = await res.json();
+
+// Safe vs Unsafe DOM output
+el.textContent = data.name;   // SAFE (treats text strictly as text)
+// el.innerHTML = data.name;  // RISKY if data.name is untrusted input`,
+      tryCmd: "node -e 'console.log(JSON.parse(\"{\\\"ok\\\":true}\").ok)'"
+    },
+    {
+      id: "web-sql-basics",
+      track: "webcode",
+      level: "Applied",
+      step: 3,
+      title: "SQL Basics & Parameterized Queries",
+      summary: "Understand the 4 core SQL commands and how '?' completely eliminates SQL injection.",
+      points: [
+        "Databases store data in tables (rows and columns). Core commands: SELECT (read), INSERT (add), UPDATE (edit), DELETE (remove).",
+        "WHERE filters rows: SELECT id, name FROM items WHERE category = 'gear'.",
+        "SQL Injection happens when user input is glued into a SQL string with f-strings or '+'.",
+        "Defense: ALWAYS pass user input via '?' placeholders so the database treats it strictly as data, never executable SQL."
+      ],
+      codeLabel: "Core SQL & Safe Parameterized Python Query",
+      code: `-- Reading rows with a filter
+SELECT id, name, category FROM items WHERE category = 'hardware';
+
+# Safe Python SQLite query (ALWAYS use '?' + tuple)
+cur.execute("SELECT id, name FROM items WHERE name = ?", (user_input,))`,
+      tryCmd: "python3 -c 'import sqlite3; db=sqlite3.connect(\":memory:\"); db.execute(\"CREATE TABLE t(x TEXT)\"); db.execute(\"INSERT INTO t VALUES (?)\", (\"safe\",)); print(db.execute(\"SELECT * FROM t\").fetchall())'"
+    },
+
+    // ==================== TRACK 5: OFFENSE & DEFENSE (BASIC -> APPLIED) ====================
     {
       id: "sec-idor-auth",
       track: "secops",
-      title: "IDOR & Broken Access Control (Top Real-World Bug)",
-      summary: "One of the highest-paying, easiest-to-understand real bug bounty vulnerabilities — and how to fix it in 3 lines.",
+      level: "Basic",
+      step: 1,
+      title: "IDOR & Access Control (Top Real-World Bug)",
+      summary: "One of the highest-paying real bug bounty issues — and the exact 3-line server fix.",
       points: [
-        "IDOR (Insecure Direct Object Reference): The server looks up an object using an ID from the URL (/api/orders/102) without checking if the logged-in user actually OWNS order 102.",
-        "Cookie/Token Tampering: Base64 is encoding, NOT encryption. Anyone can decode a plain Base64 cookie, change role:'user' to role:'admin', re-encode it, and send it back unless the server signs it with a secret key (HMAC).",
-        "The Fix (Defense): Never trust client-supplied IDs or unsigned cookies. Always verify 'row.owner == current_user' on the server before returning data."
+        "IDOR (Insecure Direct Object Reference): Server returns /api/orders/102 without verifying the logged-in user owns order 102.",
+        "Base64 Cookies are NOT encrypted — anyone can decode them unless the server signs them with a secret key (HMAC).",
+        "Defense: Always check ownership in the database query on the server: WHERE id = ? AND owner = ?."
       ],
-      codeLabel: "Vulnerable Code vs. Patched Code (Python)",
-      code: `# VULNERABLE: trusts order_id without checking who is logged in
+      codeLabel: "Vulnerable Lookup vs. Enforced Ownership Check",
+      code: `# VULNERABLE: never checks who owns order_id
 row = db.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
 
-# PATCHED: enforces ownership right in the server query
+# PATCHED: enforces logged-in user ownership on the server
 row = db.execute(
     "SELECT * FROM orders WHERE id = ? AND owner = ?",
     (order_id, current_user)
 ).fetchone()`,
-      tryCmd: "curl -i http://127.0.0.1:8888/api/orders/102"
+      tryCmd: "python3 ~/Blackbox/Tools/log_analyzer.py"
     },
     {
       id: "sec-sqli-patch",
       track: "secops",
-      title: "SQL Injection: How String Concatenation Breaks Databases",
-      summary: "See the exact character that breaks an unsafe query, what it looks like in logs, and the 1-line parameterized fix.",
+      level: "Core",
+      step: 2,
+      title: "Spotting Attacks in Logs & Defending Cookies/SQL",
+      summary: "What real web probing looks like to a Blue Team defender watching access logs.",
       points: [
-        "SQL Injection happens when user input is glued directly into a SQL string with f-strings or '+' instead of passed as a parameter.",
-        "If the server builds: SELECT * FROM items WHERE name LIKE '%{q}%', sending q=' OR '1'='1 turns the query into a condition that is ALWAYS true — dumping every row.",
-        "Blue Team sign: Look for %27 (URL-encoded single quote), 500 Internal Server Error spikes, or SQL keywords (UNION, SELECT, --) in query strings.",
-        "The Fix (Defense): ALWAYS use parameterized placeholders (?) so the database treats input strictly as text, never as SQL code."
+        "Rapid 404 bursts from one IP = directory / file discovery scanning.",
+        "Repeated 401/403 hits on /login = password spraying or brute force.",
+        "%27 (URL-encoded single quote '), UNION, or 500 error spikes = SQL injection probing.",
+        "Cookie Defense: Always set HttpOnly (blocks JS theft), Secure (HTTPS only), and SameSite=Lax."
       ],
-      codeLabel: "Vulnerable f-string vs. Safe Parameterized Query",
-      code: `# VULNERABLE — user input becomes executable SQL
-cur.execute(f"SELECT id, name, note FROM items WHERE name LIKE '%{q}%'")
+      codeLabel: "Real Blue Team Log Patterns to Flag",
+      code: `# Normal request
+11:10:04 127.0.0.1 GET /items 200
 
-# PATCHED — '?' binds user input strictly as data
-cur.execute("SELECT id, name, note FROM items WHERE name LIKE ?", (f"%{q}%",))`,
-      tryCmd: "curl -i \"http://127.0.0.1:8888/api/search?q=coffee\""
+# Suspicious bursts to flag in Python
+11:10:21 127.0.0.1 GET /admin-test 404
+11:10:22 127.0.0.1 GET /backup.zip 404
+11:10:31 127.0.0.1 GET /status?code=500 500`,
+      tryCmd: 'grep -E " (401|403|404|500) " ~/Blackbox/Labs/access.log'
     },
-    {
-      id: "hw-cyberdeck-build",
-      track: "hardware",
-      title: "Building a DIY Cyberdeck & Off-Grid Mesh Field Rig",
-      summary: "Architecture of a rugged portable Linux terminal + LoRa mesh comms + receive-only radio lab.",
-      points: [
-        "Core Compute: Raspberry Pi 5 (4–8 GB) or Pi Zero 2W running headless Debian/Raspberry Pi OS — boots straight into a clean terminal with tmux, Python, nmap, and tshark.",
-        "Power & Enclosure: 5V/5A USB-C PD battery bank or PiSugar UPS inside a compact hard shell (Pelican 1150/1200 or 3D-printed clamshell) with a 5–7 inch HDMI/DSI screen and compact 40% mechanical keyboard.",
-        "Off-Grid Tactical Mesh (Meshtastic / LoRa): Pair a low-power ESP32/nRF52 LoRa node (915 MHz US ISM band — license-free, encrypted AES-256 channels, miles of range with zero cell towers).",
-        "RF Learning (Receive-Only): Add a $35 RTL-SDR USB dongle + SDR++/gqrx to legally listen to local weather satellites, aircraft ADS-B (1090 MHz), and inspect ISM radio signals in your own lab."
-      ],
-      codeLabel: "Starter Cyberdeck Bill of Materials (BOM) & Linux Setup",
-      code: `# Core Hardware Stack (~$180-$260 DIY)
-- Compute:   Raspberry Pi 5 (8GB) + 64GB high-endurance microSD
-- Display:   5" or 7" 800x480 HDMI/DSI screen
-- Input:     Compact USB/BT mini keyboard + trackball/trackpad
-- Power:     USB-C PD 20,000mAh power bank (5V/3A-5A output)
-- Comms:     Heltec V3 or RAK WisBlock Meshtastic node (915 MHz US)
-- RF Lab:    RTL-SDR Blog V4 (receive-only spectrum analysis)
 
-# First boot CLI toolkit on Raspberry Pi OS
-sudo apt update && sudo apt install -y tmux vim python3-venv nmap tshark tcpdump curl jq`,
-      tryCmd: "uname -m && sw_vers"
+    // ==================== TRACK 6: HARDWARE & PHYSICAL (BASIC -> APPLIED) ====================
+    {
+      id: "hw-wifi-architecture",
+      track: "hardware",
+      level: "Basic",
+      step: 1,
+      title: "Wi-Fi Security Architecture: WEP vs WPA2 vs WPA3",
+      summary: "How wireless encryption works under the hood and how to harden your home Wi-Fi & hotspot.",
+      points: [
+        "WEP & WPS (Broken): Always disable WEP, TKIP, and WPS on every router.",
+        "WPA2-PSK (4-Way Handshake): Safe only with a long random passphrase (short dictionary words fall to offline cracking).",
+        "WPA3-SAE (Dragonfly): Stops offline password guessing and adds Forward Secrecy.",
+        "Hardening: Use WPA3 (or WPA2/WPA3 AES), 16+ char random passphrase, separate Guest network for smart devices."
+      ],
+      codeLabel: "Check Your Mac's Current Wi-Fi Security Mode",
+      code: `system_profiler SPAirPortDataType | grep -E "PHY Mode|Channel|Security|Signal"`,
+      tryCmd: "system_profiler SPAirPortDataType | grep -E 'PHY Mode|Channel|Security'"
     },
     {
       id: "hw-locksport-physical",
       track: "hardware",
+      level: "Core",
+      step: 2,
       title: "Mechanical Locks, Locksport Basics & Physical Defense",
-      summary: "How pin-tumbler locks work mechanically, legal locksport ethics, and how to harden your own doors.",
+      summary: "Pin-tumbler mechanics, legal locksport golden rules, and home door hardening.",
       points: [
-        "Locksport Golden Rules (Non-Negotiable): (1) Never touch a lock you do not own (or have explicit permission to test). (2) Never practice on a lock you rely on in daily use — practice only on dedicated bench/cutaway locks.",
-        "Pin-Tumbler Mechanics: Inside the cylinder sit stacks of two pins (key pin + driver pin) pushed down by springs. The right key lifts every pin stack so the gap between key and driver pin aligns with the 'shear line', letting the plug turn.",
-        "Security Pins (Defense): Higher-grade cylinders add spool pins, serrated pins, and mushroom pins that create 'false sets' and defeat basic raking.",
-        "Home Physical Defense: Upgrade weak 1/2-inch strike plate screws to 3-inch hardened screws anchored into the wall stud, use a Grade-1 deadbolt with a solid throw, and ensure the latch deadlocking plunger seats cleanly so doors cannot be shimmed."
+        "Golden Rules: (1) Never touch a lock you don't own. (2) Never practice on a lock in daily use — use dedicated desk practice/cutaway locks only.",
+        "Pin-Tumbler Mechanics: Springs push driver pins + key pins down. The plug turns only when every split aligns at the shear line.",
+        "Security Pins (Defense): Spool and serrated pins catch on the shear line to resist raking.",
+        "Home Hardening: Grade-1 deadbolt + 3-inch hardened strike-plate screws anchored into the wall stud."
       ],
-      codeLabel: "Pin-Tumbler Anatomy & Physical Hardening Checklist",
-      code: `     [ Springs ]
-     [ Driver Pins ]  <-- Security pins (spool / serrated) resist manipulation
-===== SHEAR LINE ===== (Plug only rotates when all splits align here)
-     [ Key Pins ]     <-- Varying lengths cut to match your key bitting
-
-Home Door Defense Audit:
-[ ] Grade-1 deadbolt (1" hardened steel throw)
-[ ] Heavy-duty strike plate with 3" screws into structural stud
-[ ] Anti-shim deadlatch aligned cleanly in strike cutout
-[ ] Practice only on your own desk cutaway / clear practice locks`,
+      codeLabel: "Pin-Tumbler Stack & Home Audit",
+      code: `  [ Springs ]
+  [ Driver Pins ]  <-- Spool / serrated security pins resist manipulation
+=== SHEAR LINE === (Plug turns only when all splits align here)
+  [ Key Pins ]     <-- Cut to match your key bitting`,
       tryCmd: "echo 'Rule 1: Own the lock. Rule 2: Never practice on an in-use lock.'"
-    },
-    {
-      id: "hw-wifi-architecture",
-      track: "hardware",
-      title: "Wi-Fi Security Architecture: WEP vs WPA2 vs WPA3",
-      summary: "Understand how wireless handshakes work under the hood and how to harden your home network & hotspot.",
-      points: [
-        "WEP & WPS (Broken): WEP uses weak RC4 IVs that break in minutes. WPS PIN uses an 8-digit code split into two tiny halves — always disable WPS on every router.",
-        "WPA2-PSK (4-Way Handshake): Proves both sides know the Wi-Fi password without sending it in plain text. However, if a weak/dictionary password is used, an offline dictionary attack against a captured handshake can guess it.",
-        "WPA3-SAE (Dragonfly): Replaces PSK with a Zero-Knowledge key exchange — stops offline password guessing completely and adds Forward Secrecy.",
-        "Hardening Your Hotspot & Home Wi-Fi: Enable WPA3 (or WPA2/WPA3 transition), use a 16+ character random passphrase, disable WPS & UPnP, isolate IoT smart devices on a Guest VLAN, and keep router firmware patched."
-      ],
-      codeLabel: "Check Your Own Mac Wi-Fi Security & Interface Status",
-      code: `# Inspect your Mac's current Wi-Fi security mode (WPA2 vs WPA3)
-system_profiler SPAirPortDataType | grep -E "PHY Mode|Channel|Security|Signal"
-
-# Blue Team Home Wi-Fi Checklist:
-1. Security Mode: WPA3-Personal (disable WEP, TKIP, and WPS)
-2. Passphrase:    16+ chars random (defeats offline dictionary attacks)
-3. Guest Network: Put smart TVs, cameras & guests on isolated Guest Wi-Fi`,
-      tryCmd: "system_profiler SPAirPortDataType | grep -E 'PHY Mode|Channel|Security'"
     },
     {
       id: "hw-rf-travel-defense",
       track: "hardware",
-      title: "RF Rolling Codes (Garages) & Hotel / Travel Security Defense",
-      summary: "How wireless garage openers and hotel keycards work — and practical ways to protect your home and family when traveling.",
+      level: "Core",
+      step: 3,
+      title: "RF Rolling Codes (Garages) & Hotel / Travel Defense",
+      summary: "How garage RF and hotel keycards work — and practical protection for home & travel.",
       points: [
-        "Garage Door RF (315 / 390 / 433 MHz): Very old pre-1990s openers used fixed DIP-switch codes that repeated the exact same radio signal every press (vulnerable to simple replay). Modern openers use Rolling Codes (e.g., Security+ 2.0 / KeeLoq) where each press advances a synchronized cryptographic counter so recorded signals are rejected.",
-        "Home Garage Hardening: Verify your opener uses rolling-code Security+ 2.0 (not DIP switches), engage the wall-console 'Vacation Lock' when away, and lock the interior door from the garage into the house.",
-        "Hotel Keycards (Magstripe vs 13.56 MHz RFID/NFC): Older magstripe cards store static unencrypted room data; modern hotels use encrypted RFID/NFC (e.g., MIFARE DESFire), though misconfigured systems have historically had flaws.",
-        "Travel & Hotel Room Defense: Always engage the physical interior deadbolt + swing bar/latch, pack a simple rubber door wedge or portable travel lock, cover peepholes when inside, never trust public hotel Wi-Fi (use your phone hotspot or a travel router with VPN), and never plug your phone into unknown public USB charging ports (use your own wall brick)."
+        "Garage RF (315/390/433 MHz): Retire pre-1990s fixed DIP-switch openers. Modern Rolling Codes (Security+ 2.0) advance a crypto counter each press so recorded signals are rejected.",
+        "RFID/NFC: Legacy 125 kHz prox badges are unencrypted; modern 13.56 MHz DESFire cards use AES encryption.",
+        "Hotel & Travel Defense: Engage physical interior deadbolt + swing bar, carry a rubber doorstop wedge, use your phone hotspot or VPN instead of open hotel Wi-Fi, and use your own USB power brick."
       ],
-      codeLabel: "RF Protocol Comparison & Family Travel Security Checklist",
-      code: `Wireless & Access Control Overview:
-- Old Fixed RF (315/433 MHz):  Static code -> Vulnerable to replay (upgrade!)
-- Rolling Code (Security+ 2.0): One-time counter -> Rejects replayed signals
-- 125 kHz LF RFID (Prox):       Unencrypted ID -> Easy to clone; avoid for high-sec
-- 13.56 MHz HF NFC (DESFire):   AES encrypted -> Industry standard for modern access
-
-Travel / Hotel Defense Kit:
-[ ] Interior deadbolt + swing bar + rubber doorstop wedge
-[ ] Personal cellular hotspot or WireGuard VPN (skip open hotel Wi-Fi)
-[ ] Own USB-C power brick (avoid public USB data ports)`,
-      tryCmd: "echo 'Verify home garage uses Rolling Code (Security+ 2.0) — no DIP switches.'"
+      codeLabel: "RF & Travel Security Checklist",
+      code: `- Fixed DIP RF (old):      Static signal -> upgrade to Rolling Code
+- Rolling Code (modern):   One-time crypto counter -> blocks replay
+- Hotel Defense:           Deadbolt + wedge + personal hotspot + own power brick`,
+      tryCmd: "echo 'Check garage opener supports Rolling Code (Security+ 2.0).'"
+    },
+    {
+      id: "hw-cyberdeck-build",
+      track: "hardware",
+      level: "Applied",
+      step: 4,
+      title: "Building a DIY Cyberdeck & Off-Grid LoRa Mesh Rig",
+      summary: "Rugged portable Linux terminal + encrypted Meshtastic off-grid comms + receive-only SDR lab.",
+      points: [
+        "Core: Raspberry Pi 5 (8 GB) + 5–7\" screen + 40% mini keyboard + USB-C PD battery bank inside a Pelican 1150/1200 case.",
+        "Off-Grid Mesh (Meshtastic): 915 MHz (US license-free) LoRa node gives AES-256 encrypted peer-to-peer text & GPS miles off-grid.",
+        "Receive-Only RF Lab: $35 RTL-SDR Blog V4 USB dongle lets you legally inspect radio spectrum, weather satellites, and aircraft ADS-B (1090 MHz)."
+      ],
+      codeLabel: "Cyberdeck Linux Starter Install (Raspberry Pi OS)",
+      code: `sudo apt update && sudo apt install -y tmux vim python3-venv nmap tshark tcpdump curl jq`,
+      tryCmd: "uname -m && sw_vers"
     }
   ],
 
@@ -308,7 +427,7 @@ Travel / Hotel Defense Kit:
         "Port 22 is running HTTPS instead of SSH."
       ],
       answer: 1,
-      explain: "Flags [S] is SYN. Flags [R.] is RST-ACK (Reset). When a machine immediately replies with RST, the port is closed (reachable, no service listening)."
+      explain: "Flags [S] is SYN. Flags [R.] is RST-ACK (Reset). An immediate RST reply means the port is closed."
     },
     {
       id: "d-net-2",
@@ -317,346 +436,252 @@ Travel / Hotel Defense Kit:
       label: "Read Raw HTTP Response",
       snippet: `HTTP/1.1 403 Forbidden
 Server: nginx/1.18.0
-Content-Type: text/html
 X-Powered-By: Express`,
       question: "What does status 403 mean compared to 401?",
       options: [
-        "403 means the page does not exist on the server.",
-        "403 means the server crashed while running SQL.",
+        "403 means the page does not exist.",
+        "403 means the server crashed on SQL.",
         "403 means the server understood your request but explicitly refused permission.",
-        "403 means you are being redirected to HTTPS."
+        "403 means redirect to HTTPS."
       ],
       answer: 2,
-      explain: "401 Unauthorized = you need to log in / provide valid credentials. 403 Forbidden = the server refuses access even if you are authenticated (also note Server & X-Powered-By leak exact tech stack!)."
+      explain: "401 = Not logged in. 403 = Permission explicitly denied."
     },
     {
       id: "d-net-3",
       track: "networking",
       type: "cmd",
       label: "Wireshark Display Filter",
-      snippet: `Goal: You opened a 50,000-packet .pcap in Wireshark and ONLY want to see HTTP POST requests (like logins or form submissions).`,
-      question: "Type the exact Wireshark display filter:",
-      prompt: "wireshark filter >",
+      snippet: `Goal: Filter a .pcap in Wireshark to show ONLY HTTP POST requests.`,
+      question: "Type the Wireshark display filter:",
+      prompt: "wireshark >",
       accepted: [
-        "http.request.method == \"POST\"",
-        "http.request.method==\"POST\"",
+        'http.request.method == "POST"',
+        'http.request.method=="POST"',
         "http.request.method == 'POST'",
-        "http.request.method eq \"POST\"",
         "http.request.method == POST"
       ],
       displayAnswer: 'http.request.method == "POST"',
-      explain: 'http.request.method == "POST" isolates only HTTP POST requests — super fast way to spot credential submissions, API mutations, or data exfiltration.'
+      explain: 'http.request.method == "POST" isolates logins, form submits, and API writes.'
     },
     {
       id: "d-net-4",
       track: "networking",
       type: "mcq",
       label: "Bind Address Safety Check",
-      snippet: `COMMAND   PID    USER   FD   TYPE DEVICE NODE NAME
-python3  4122 jdalman   4u  IPv4  0xabc  TCP 127.0.0.1:8888 (LISTEN)
-python3  4910 jdalman   5u  IPv4  0xdef  TCP *:9000 (LISTEN)`,
-      question: "You ran lsof on your Mac. Which server is exposed to other devices on your Wi-Fi / hotspot?",
+      snippet: `python3  4122 jdalman   IPv4 TCP 127.0.0.1:8888 (LISTEN)
+python3  4910 jdalman   IPv4 TCP *:9000 (LISTEN)`,
+      question: "Which port is exposed to other devices on your Wi-Fi / hotspot?",
       options: [
-        "Port 8888 (127.0.0.1:8888) is exposed to Wi-Fi.",
-        "Port 9000 (*:9000) is exposed to all network interfaces.",
-        "Both ports are strictly local-only.",
-        "Neither port is accepting connections."
+        "Port 8888 (127.0.0.1:8888)",
+        "Port 9000 (*:9000)",
+        "Both are local-only",
+        "Neither is listening"
       ],
       answer: 1,
-      explain: "127.0.0.1 is loopback (strictly your own Mac). *:9000 (0.0.0.0) binds to every network interface including Wi-Fi/hotspot — always bind local labs to 127.0.0.1."
+      explain: "127.0.0.1 is loopback (Mac only). *:9000 binds to all interfaces including Wi-Fi."
     },
     {
       id: "d-term-1",
       track: "terminal",
       type: "cmd",
       label: "Terminal Command — Raw HTTP Headers",
-      snippet: `Goal: Use curl to fetch http://127.0.0.1:8888/robots.txt AND print the HTTP response headers along with the body.`,
+      snippet: `Goal: Fetch http://127.0.0.1:8888/items AND print response headers + body.`,
       question: "Type the curl command:",
       prompt: "jdalman@neo ~ %",
       accepted: [
-        "curl -i http://127.0.0.1:8888/robots.txt",
-        "curl -v http://127.0.0.1:8888/robots.txt",
-        "curl --include http://127.0.0.1:8888/robots.txt"
+        "curl -i http://127.0.0.1:8888/items",
+        "curl -v http://127.0.0.1:8888/items",
+        "curl --include http://127.0.0.1:8888/items"
       ],
-      displayAnswer: "curl -i http://127.0.0.1:8888/robots.txt",
-      explain: "curl -i (--include) prints the status line and all response headers above the body. (-I only sends HEAD with no body; -v shows full verbose request + response.)"
+      displayAnswer: "curl -i http://127.0.0.1:8888/items",
+      explain: "curl -i prints the HTTP status line and all response headers above the body."
     },
     {
       id: "d-term-2",
       track: "terminal",
-      type: "cmd",
-      label: "Terminal Command — Service Version Scan",
-      snippet: `Goal: Run nmap against localhost (127.0.0.1) ONLY on port 8888 and detect the service version.`,
-      question: "Type the nmap command:",
-      prompt: "jdalman@neo ~ %",
-      accepted: [
-        "nmap -sV -p 8888 127.0.0.1",
-        "nmap -p 8888 -sV 127.0.0.1",
-        "nmap -sV -p8888 127.0.0.1",
-        "nmap -p8888 -sV 127.0.0.1",
-        "nmap -sV -p 8888 localhost",
-        "nmap -p 8888 -sV localhost"
-      ],
-      displayAnswer: "nmap -sV -p 8888 127.0.0.1",
-      explain: "-sV probes open ports to determine service/version info, and -p 8888 restricts the scan cleanly to just port 8888."
-    },
-    {
-      id: "d-term-3",
-      track: "terminal",
       type: "mcq",
-      label: "Read nmap Output",
-      snippet: `PORT     STATE    SERVICE  VERSION
-22/tcp   open     ssh      OpenSSH 8.9p1
-80/tcp   open     http     Apache httpd 2.4.52
-445/tcp  filtered microsoft-ds
-3306/tcp closed   mysql`,
-      question: "Which port is most likely being silently blocked by a firewall?",
+      label: "macOS zsh Quoting Gotcha",
+      snippet: `❯ curl -i http://127.0.0.1:8888/echo?test=1
+zsh: no matches found: http://127.0.0.1:8888/echo?test=1`,
+      question: "Why did macOS zsh throw 'no matches found' here?",
       options: [
-        "22/tcp (ssh)",
-        "80/tcp (http)",
-        "445/tcp (microsoft-ds)",
-        "3306/tcp (mysql)"
+        "curl is not installed on macOS.",
+        "zsh treats '?' as a filename wildcard unless you wrap the URL in quotes.",
+        "Port 8888 is blocked by FileVault.",
+        "HTTP URLs cannot contain numbers."
       ],
-      answer: 2,
-      explain: "'filtered' means nmap got no reply (packets dropped by a firewall) or an ICMP unreachable error, so it cannot tell if a service is behind it."
+      answer: 1,
+      explain: 'Always wrap URLs containing "?" or "&" in quotes: curl -i "http://127.0.0.1:8888/echo?test=1".'
     },
     {
       id: "d-py-1",
       track: "python",
       type: "mcq",
-      label: "Read & Trace Python Code",
-      snippet: `import base64, json
-
-raw = "eyJ1c2VyIjogImFsZXgiLCAicm9sZSI6ICJ1c2VyIn0="
-data = json.loads(base64.b64decode(raw).decode())
-print(data["role"])`,
-      question: "What does this Python snippet print?",
+      label: "Read Python f-String",
+      snippet: `host = "127.0.0.1"
+port = 8888
+print(f"http://{host}:{port}")`,
+      question: "What does the letter 'f' before the quotes do in Python?",
       options: [
-        "alex",
-        "user",
-        "admin",
-        "It crashes because Base64 is encrypted and needs a password."
+        "It opens a file on disk.",
+        "It marks a formatted string (f-string) so Python replaces {host} and {port} with their variable values.",
+        "It converts the string to a floating-point number.",
+        "It forces uppercase output."
       ],
       answer: 1,
-      explain: "Base64 is plain encoding, NOT encryption. Decoding the string yields {\"user\": \"alex\", \"role\": \"user\"}, and data[\"role\"] prints 'user'."
+      explain: "An f-string evaluates variables inside {curly braces} directly inside the string → prints http://127.0.0.1:8888."
     },
     {
       id: "d-py-2",
       track: "python",
       type: "mcq",
-      label: "Spot the Bug in Python Socket Scanner",
-      snippet: `import socket
-
-for port in [22, 80, 443, 8888]:
-    s = socket.socket()
-    s.settimeout(0.5)
-    result = s.connect_ex(("127.0.0.1", port))
-    if result == 0:
-        print(f"OPEN: {port}")
-    s.close()`,
-      question: "What does result == 0 mean for socket.connect_ex()?",
-      options: [
-        "0 bytes were received, meaning the port is closed.",
-        "The TCP handshake succeeded — the port is OPEN.",
-        "The script timed out after 0.5 seconds.",
-        "The port is UDP, not TCP."
-      ],
+      label: "Read Base64 Python Code",
+      snippet: `import base64, json
+raw = "eyJ1c2VyIjogImFsZXgiLCAicm9sZSI6ICJ1c2VyIn0="
+data = json.loads(base64.b64decode(raw).decode())
+print(data["role"])`,
+      question: "What does this Python script print?",
+      options: ["alex", "user", "admin", "It crashes because Base64 needs a decryption key."],
       answer: 1,
-      explain: "In Python's socket.connect_ex(), 0 means zero error (TCP connection succeeded = open port). Any non-zero integer is an OS error code (like ECONNREFUSED)."
+      explain: "Base64 is encoding, not encryption. Decoding yields {\"user\": \"alex\", \"role\": \"user\"} → prints 'user'."
     },
     {
-      id: "d-py-3",
-      track: "python",
+      id: "d-web-1",
+      track: "webcode",
       type: "mcq",
-      label: "Fix the Vulnerable Python SQL Query",
-      snippet: `# Line A (current code):
-cur.execute(f"SELECT name FROM items WHERE name = '{user_input}'")`,
-      question: "Which replacement properly blocks SQL Injection?",
+      label: "Read Frontend JavaScript",
+      snippet: `// Line 1: el.textContent = userInput;
+// Line 2: el.innerHTML = userInput;`,
+      question: "Why is Line 1 (.textContent) much safer than Line 2 (.innerHTML) when displaying untrusted user input?",
       options: [
-        "cur.execute(\"SELECT name FROM items WHERE name = '\" + user_input + \"'\")",
-        "cur.execute(\"SELECT name FROM items WHERE name = ?\", (user_input,))",
-        "cur.execute(f\"SELECT name FROM items WHERE name = '{user_input.lower()}'\")",
-        "Use Base64 on the SQL string before calling cur.execute()"
+        ".textContent runs twice as fast on Wi-Fi.",
+        ".textContent inserts plain text only and never executes <script> or HTML tags (prevents XSS).",
+        ".innerHTML only works in Python.",
+        ".textContent encrypts the browser cookie."
       ],
       answer: 1,
-      explain: "Parameterized queries using '?' with a tuple (user_input,) pass data separately from SQL structure — making SQL injection impossible on that parameter."
+      explain: "Writing untrusted input into .innerHTML lets an attacker inject HTML/JS (Cross-Site Scripting). .textContent always treats it strictly as plain text."
+    },
+    {
+      id: "d-web-2",
+      track: "webcode",
+      type: "mcq",
+      label: "Fix Vulnerable SQL Query",
+      snippet: `cur.execute(f"SELECT name FROM items WHERE name = '{user_input}'")`,
+      question: "Which replacement blocks SQL Injection properly?",
+      options: [
+        "cur.execute(\"SELECT name FROM items WHERE name = '\" + user_input + \"'\")",
+        'cur.execute("SELECT name FROM items WHERE name = ?", (user_input,))',
+        "cur.execute(f\"SELECT name FROM items WHERE name = '{user_input.lower()}'\")",
+        "Wrap the f-string in print()"
+      ],
+      answer: 1,
+      explain: "Using '?' with a tuple (user_input,) sends data separately from SQL syntax so input can never alter the query."
     },
     {
       id: "d-sec-1",
       track: "secops",
       type: "mcq",
-      label: "Blue Team — Read the Server Access Log",
-      snippet: `2026-12-29 11:10:02 127.0.0.1 GET /api/orders/101 200
-2026-12-29 11:10:03 127.0.0.1 GET /api/orders/102 200
-2026-12-29 11:10:04 127.0.0.1 GET /api/orders/103 200
-2026-12-29 11:10:05 127.0.0.1 GET /api/orders/104 200
-2026-12-29 11:10:06 127.0.0.1 GET /api/orders/105 404`,
-      question: "As a defender watching this log, what attack pattern is happening right now?",
+      label: "Blue Team — Read Access Log",
+      snippet: `11:10:02 127.0.0.1 GET /api/orders/101 200
+11:10:03 127.0.0.1 GET /api/orders/102 200
+11:10:04 127.0.0.1 GET /api/orders/103 200
+11:10:05 127.0.0.1 GET /api/orders/104 404`,
+      question: "What attack pattern is showing up in this access log?",
       options: [
-        "DNS amplification DDoS",
-        "Sequential IDOR enumeration / scraping of user order records",
-        "Cross-Site Scripting (XSS)",
-        "Normal browser loading CSS files"
+        "DNS amplification",
+        "Sequential IDOR enumeration (scraping user records by ID)",
+        "Normal CSS loading",
+        "Wi-Fi deauth"
       ],
       answer: 1,
-      explain: "1-second sequential requests incrementing /orders/101 → 105 all returning 200 OK is classic automated IDOR enumeration."
-    },
-    {
-      id: "d-sec-2",
-      track: "secops",
-      type: "mcq",
-      label: "Read Cookie Security Flags",
-      snippet: `Set-Cookie: session=abc123; Path=/; Secure; HttpOnly; SameSite=Lax`,
-      question: "What does the HttpOnly flag protect against?",
-      options: [
-        "It prevents the cookie from being sent over HTTPS.",
-        "It blocks JavaScript (document.cookie) from reading the session cookie if an XSS bug occurs.",
-        "It encrypts the cookie value with AES-256.",
-        "It stops curl from sending the cookie."
-      ],
-      answer: 1,
-      explain: "HttpOnly tells browsers never to expose the cookie to JavaScript (document.cookie), limiting session theft during XSS. Secure ensures it's only sent over HTTPS."
-    },
-    {
-      id: "d-sec-3",
-      track: "secops",
-      type: "mcq",
-      label: "Blue Team — Spot the SQL Injection Payload in Logs",
-      snippet: `11:15:10 127.0.0.1 GET /api/search?q=coffee 200
-11:15:14 127.0.0.1 GET /api/search?q=%27%20OR%20%271%27=%271 200
-11:15:18 127.0.0.1 GET /robots.txt 200`,
-      question: "What does %27%20OR%20%271%27=%271 decode to in plain text?",
-      options: [
-        "admin/password",
-        "' OR '1'='1",
-        "<script>alert(1)</script>",
-        "../../etc/passwd"
-      ],
-      answer: 1,
-      explain: "%27 is a URL-encoded single quote (') and %20 is a space. Together it decodes to ' OR '1'='1 — a classic SQL injection test."
+      explain: "1-second sequential incrementing IDs returning 200 OK is classic IDOR scraping."
     },
     {
       id: "d-hw-1",
       track: "hardware",
       type: "mcq",
       label: "Wi-Fi Protocol Defense",
-      snippet: `Router Config Audit:
-- SSID: HomeNet-5G
-- Security: WPA2-PSK (AES)
-- WPS: Enabled
-- Password: Summer2026`,
-      question: "What are the two biggest weaknesses in this home Wi-Fi configuration?",
+      snippet: `Security: WPA2-PSK · WPS: Enabled · Password: Summer2026`,
+      question: "What are the two biggest weaknesses in this Wi-Fi setup?",
       options: [
-        "5 GHz Wi-Fi is unencrypted and SSID should be longer.",
-        "WPS is enabled (weak PIN design) and the passphrase is short/dictionary-guessable against offline cracking.",
-        "AES encryption is weaker than WEP.",
-        "The SSID contains a hyphen."
+        "5 GHz is unencrypted.",
+        "WPS is enabled and the password is short/dictionary-guessable.",
+        "WPA2 is weaker than WEP.",
+        "The password has numbers."
       ],
       answer: 1,
-      explain: "Always disable WPS, switch to WPA3 (or WPA2/WPA3 with AES only), and use a long random 16+ character passphrase."
+      explain: "Disable WPS, switch to WPA3 (or WPA2/WPA3 AES), and use a 16+ char random passphrase."
     },
     {
       id: "d-hw-2",
       track: "hardware",
       type: "mcq",
-      label: "RF Security — Garage Openers",
-      snippet: `Comparing two garage openers operating on 315 MHz:
-Unit A: 10 internal physical DIP switches (sends identical bit pattern each press)
-Unit B: Synchronized cryptographic counter (code changes on every press)`,
-      question: "Why does Unit B (Rolling Code) defeat a basic RF replay attack?",
+      label: "RF Rolling Codes (Garage Openers)",
+      snippet: `Unit A: Fixed 10 DIP switches (same signal every press)
+Unit B: Rolling Code (cryptographic counter advances each press)`,
+      question: "Why does Unit B defeat a basic RF replay?",
       options: [
-        "Unit B operates on cellular 5G instead of radio.",
-        "Every button press uses a new one-time code, so the receiver rejects previously captured signals.",
-        "Unit B only works when Wi-Fi is turned off.",
-        "Rolling codes make the remote invisible to antennas."
+        "It uses 5G cellular.",
+        "Each press sends a one-time code, so the receiver rejects previously captured signals.",
+        "It disables Wi-Fi.",
+        "It cannot be received by antennas."
       ],
       answer: 1,
-      explain: "Fixed DIP-switch codes transmit the exact same static signal every time. Rolling codes advance a cryptographic counter so old captured codes are ignored."
-    },
-    {
-      id: "d-hw-3",
-      track: "hardware",
-      type: "mcq",
-      label: "Physical Security — Pin-Tumbler Mechanics",
-      snippet: `Inside a standard pin-tumbler cylinder:
-Each chamber holds a spring, a driver pin, and a key pin.`,
-      question: "What must align across all pin stacks for the lock plug to rotate?",
-      options: [
-        "The springs must all touch the bottom of the keyway.",
-        "The split between each key pin and driver pin must line up cleanly at the shear line.",
-        "The deadbolt strike plate must be removed.",
-        "All key pins must be the exact same length."
-      ],
-      answer: 1,
-      explain: "The plug can only turn when every key-pin/driver-pin split sits right at the shear line. Security pins (spools/serrated) snag on the shear line to resist manipulation."
-    },
-    {
-      id: "d-hw-4",
-      track: "hardware",
-      type: "mcq",
-      label: "Cyberdeck & Off-Grid Comms",
-      snippet: `Field Rig Spec:
-- Raspberry Pi 5 + 5" screen + USB-C PD battery
-- Heltec V3 LoRa radio (915 MHz US) running Meshtastic
-- RTL-SDR Blog V4 USB dongle`,
-      question: "What role does the 915 MHz LoRa / Meshtastic node play on a cyberdeck?",
-      options: [
-        "It connects to commercial 5G cell towers for faster downloads.",
-        "It provides license-free, AES-encrypted off-grid text messaging and GPS mesh comms without cell towers or internet.",
-        "It boosts home Wi-Fi speed to 10 Gbps.",
-        "It acts as a hard drive for saving .pcap files."
-      ],
-      answer: 1,
-      explain: "LoRa (915 MHz ISM band in the US) with Meshtastic gives long-range, low-power, encrypted peer-to-peer mesh comms completely independent of cellular or Wi-Fi infrastructure."
+      explain: "Rolling codes advance a synchronized cryptographic counter so old recorded signals are rejected."
     }
   ],
 
+  // ==================== CLEAN ORGANIZED CHEAT SHEETS ====================
   reference: [
-    // Ports
-    { cat: "ports", key: "21 / TCP", title: "FTP", desc: "File Transfer Protocol (unencrypted).", tip: "Check for anonymous login or cleartext credentials in Wireshark." },
-    { cat: "ports", key: "22 / TCP", title: "SSH", desc: "Secure Shell remote terminal login.", tip: "Defender: disable password auth, use SSH keys only. Watch logs for brute-force spikes." },
-    { cat: "ports", key: "53 / UDP+TCP", title: "DNS", desc: "Translates domain names to IP addresses.", tip: "Recon: query subdomains/TXT/MX. Defense: watch for huge weird subdomain queries (DNS tunneling)." },
-    { cat: "ports", key: "80 / TCP", title: "HTTP", desc: "Unencrypted web traffic.", tip: "Everything sent over port 80 is readable in plain text in Wireshark." },
-    { cat: "ports", key: "443 / TCP", title: "HTTPS (TLS)", desc: "Encrypted web traffic.", tip: "Primary bug bounty target surface — inspect with Burp Suite acting as your local proxy." },
-    { cat: "ports", key: "445 / TCP", title: "SMB", desc: "Windows file & printer sharing.", tip: "Should NEVER be exposed directly to the public internet." },
-    { cat: "ports", key: "3306 / 5432", title: "MySQL / PostgreSQL", desc: "Relational database servers.", tip: "Should bind to localhost/private subnet only — never exposed publicly." },
-    { cat: "ports", key: "3389 / TCP", title: "RDP", desc: "Windows Remote Desktop.", tip: "Common ransomware entry point when exposed to the internet." },
-    { cat: "ports", key: "8080 / 8888", title: "Alt HTTP / Dev Servers", desc: "Common proxy (Burp defaults to 8080) and local dev/lab servers.", tip: "Your local Blackbox Range runs strictly on 127.0.0.1:8888." },
-
-    // Wireshark
-    { cat: "wireshark", key: "http", title: "All HTTP traffic", desc: "Shows plain-text HTTP requests and responses.", tip: "Right-click any packet → Follow → HTTP Stream to read the full conversation." },
-    { cat: "wireshark", key: 'http.request.method == "POST"', title: "Only HTTP POSTs", desc: "Isolates logins, API writes, and form submissions.", tip: "Great for finding credentials or payloads quickly." },
-    { cat: "wireshark", key: "http.response.code >= 400", title: "HTTP Errors (4xx / 5xx)", desc: "Shows failed auth (401/403), missing paths (404), and server crashes (500).", tip: "Spikes of 404 = dir busting; spikes of 401 = password spraying." },
-    { cat: "wireshark", key: "tcp.port == 8888", title: "Filter by Port", desc: "Matches traffic to or from TCP port 8888.", tip: "Use on loopback (lo0) captures from your Blackbox Range." },
-    { cat: "wireshark", key: "ip.addr == 10.0.0.5", title: "Filter by Host IP", desc: "Shows packets where source OR destination IP matches.", tip: "Use ip.src == or ip.dst == for one direction only." },
-    { cat: "wireshark", key: "tcp.flags.syn == 1 && tcp.flags.ack == 0", title: "SYN Packets Only", desc: "Shows every new TCP connection attempt.", tip: "A single IP sending hundreds of SYNs to different ports = port scan!" },
-    { cat: "wireshark", key: "dns", title: "DNS Lookups", desc: "Shows every domain name a host asked to resolve.", tip: "In malware PCAP analysis, check DNS first to see what domains the host contacted." },
-
-    // CLI & Flags
-    { cat: "cli", key: "curl -i <url>", title: "Raw Headers + Body", desc: "Prints HTTP status, all response headers, and body.", tip: "Add -H 'Cookie: ...' or -X POST -d '{...}' to craft custom requests." },
-    { cat: "cli", key: "nmap -sV -p 80,443 <ip>", title: "Service Version Scan", desc: "Checks specific ports and grabs exact service/version banners.", tip: "Only scan 127.0.0.1 or authorized in-scope targets." },
-    { cat: "cli", key: "lsof -nP -iTCP -sTCP:LISTEN", title: "Mac Open Listening Ports", desc: "Shows every program currently listening for TCP connections on your Mac.", tip: "Verify your local apps show 127.0.0.1, NOT *." },
-    { cat: "cli", key: "sudo tcpdump -i lo0 -w out.pcap port 8888", title: "Capture Local Lab Packets", desc: "Saves loopback port 8888 packets to a .pcap file for Wireshark.", tip: "Press Ctrl+C to stop capturing, then open out.pcap in Wireshark." },
-    { cat: "cli", key: "grep -E ' (401|403|500) ' access.log", title: "Filter Error Lines in Logs", desc: "Quickly extracts failed auth and server errors from access logs.", tip: "Combine with | tail -n 20 to see the latest events." },
-
-    // HTTP & Headers
-    { cat: "http", key: "200 / 301 / 302", title: "Success & Redirects", desc: "200 OK; 301/302 Redirect (check the Location header).", tip: "In curl, redirects aren't followed automatically unless you pass -L." },
-    { cat: "http", key: "401 vs 403", title: "Auth vs Permission", desc: "401 = Not logged in. 403 = Logged in (or blocked), no permission.", tip: "Testing if changing an ID or HTTP method bypasses a 403 is classic access-control testing." },
-    { cat: "http", key: "500 Internal Server Error", title: "Unhandled Server Crash", desc: "Your input broke backend code or a database query.", tip: "If sending a single quote (') causes a 500, investigate SQL injection." },
-    { cat: "http", key: "Set-Cookie Flags", title: "HttpOnly · Secure · SameSite", desc: "HttpOnly blocks JS access; Secure forces HTTPS; SameSite mitigates CSRF.", tip: "Missing HttpOnly/Secure on session cookies is a common low-severity finding." },
+    // Terminal
+    { cat: "terminal", key: "pwd / ls -la / cd ..", title: "Navigate Folders", desc: "pwd = current path · ls -la = list all files incl. hidden · cd .. = go up 1 folder.", tip: "cd ~ always brings you straight back to /Users/jdalman." },
+    { cat: "terminal", key: "cat / head -n 10 / tail -f", title: "Read & Watch Files", desc: "cat prints whole file · head prints top lines · tail -f follows a live log.", tip: "Press Ctrl+C to stop tail -f." },
+    { cat: "terminal", key: 'grep -E "401|403|500" access.log', title: "Search Logs & Files", desc: "Filters lines matching one or multiple patterns (-i ignores case).", tip: "Pipe any command into grep: lsof -i | grep LISTEN" },
+    { cat: "terminal", key: 'curl -i "http://127.0.0.1:8888/echo?test=1"', title: "Raw HTTP Request", desc: "Prints status code, response headers, and body. Always quote URLs with '?' in zsh!", tip: "Add -X POST -H 'Content-Type: application/json' -d '{...}' for POST calls." },
+    { cat: "terminal", key: "nmap -sV -p 80,443,8888 127.0.0.1", title: "Port & Service Scan", desc: "Checks specific ports and grabs exact service/version banners.", tip: "Only scan 127.0.0.1 or authorized in-scope targets." },
+    { cat: "terminal", key: "lsof -nP -iTCP -sTCP:LISTEN", title: "Mac Open Listening Ports", desc: "Shows every app currently listening on TCP on your Mac.", tip: "Blue Team check: make sure local apps bind 127.0.0.1, not *." },
+    { cat: "terminal", key: "sudo tcpdump -i lo0 -w out.pcap port 8888", title: "Capture Local Packets", desc: "Saves localhost traffic on port 8888 into a .pcap file for Wireshark.", tip: "Press Ctrl+C to stop, then open -a Wireshark out.pcap." },
 
     // Python
-    { cat: "python", key: "urllib.request.urlopen(url)", title: "Built-In HTTP Request", desc: "Makes HTTP GET/POST calls using only the Python standard library.", tip: "Use urllib.request.Request(url, headers={...}) to pass custom headers or cookies." },
-    { cat: "python", key: "base64.b64decode(s).decode()", title: "Decode Base64 String", desc: "Decodes Base64 cookies, tokens, or Basic Auth headers.", tip: "Always remember: Base64 is encoding, not encryption." },
-    { cat: "python", key: "socket.connect_ex((ip, port))", title: "TCP Port Probe", desc: "Returns 0 if port is open, non-zero error code if closed/filtered.", tip: "Always call s.settimeout(0.5) so closed/filtered ports don't hang." },
-    { cat: "python", key: 'cur.execute("... WHERE id = ?", (val,))', title: "Parameterized SQL Query", desc: "Binds user input safely as data, blocking SQL injection.", tip: "Never use f-strings or + to build SQL queries." },
+    { cat: "python", key: 'name = "josh" · port = 8888', title: "Variables & Types", desc: 'Strings ("text"), ints (8888), floats (12.5), booleans (True/False).', tip: "Check any variable's type with type(port)." },
+    { cat: "python", key: 'url = f"http://{host}:{port}"', title: "f-Strings (Formatted Strings)", desc: "Put 'f' before quotes to insert variables inside {curly braces}.", tip: "Cleaner and safer than gluing strings with '+'." },
+    { cat: "python", key: "ports = [22, 80, 443] · for p in ports:", title: "Lists & For Loops", desc: "Lists use [brackets]. Loops end with ':' and indent 4 spaces.", tip: "range(101, 106) generates numbers 101, 102, 103, 104, 105." },
+    { cat: "python", key: 'user = {"role": "admin"} · user.get("role")', title: "Dictionaries (Key/Value)", desc: "Uses {curly braces} just like JSON. .get() safely reads keys without crashing.", tip: "Access nested JSON cleanly: data.get('user', {}).get('role')." },
+    { cat: "python", key: 'with open("access.log") as f: for line in f:', title: "Read Files Line-by-Line", desc: "Opens and auto-closes files cleanly. Use line.strip().split() to parse columns.", tip: "Never loads the whole file into RAM at once — works on huge logs." },
+    { cat: "python", key: "json.loads(text) · base64.b64decode(s).decode()", title: "JSON & Base64", desc: "Convert raw JSON text into a Python dict, or decode Base64 strings/cookies.", tip: "Remember: import json, base64 at the top of your script." },
+    { cat: "python", key: "urllib.request.urlopen(url, timeout=3)", title: "HTTP Requests (Built-In)", desc: "Fetch web pages/APIs with zero third-party installs.", tip: "Always set timeout=3 so hung targets don't freeze your script." },
+    { cat: "python", key: 's.connect_ex(("127.0.0.1", 8888)) == 0', title: "TCP Port Check (Socket)", desc: "Returns 0 if the TCP port accepted the handshake (open).", tip: "Call s.settimeout(0.5) before connect_ex and s.close() after." },
 
-    // Hardware, RF & Physical
-    { cat: "hardware", key: "315 / 390 / 433 MHz", title: "Sub-GHz ISM Band", desc: "Common frequencies for garage remotes, weather sensors, and car key fobs.", tip: "Modern systems use Rolling Codes (Security+ 2.0 / KeeLoq); retire old fixed DIP-switch openers." },
-    { cat: "hardware", key: "915 MHz (US) · LoRa", title: "Meshtastic Off-Grid Mesh", desc: "License-free ISM band used for long-range encrypted peer-to-peer text & telemetry.", tip: "Ideal companion module for a Raspberry Pi cyberdeck field rig." },
-    { cat: "hardware", key: "125 kHz vs 13.56 MHz", title: "LF Prox vs HF RFID/NFC", desc: "125 kHz = older unencrypted proximity badges. 13.56 MHz = NFC / MIFARE / DESFire modern cards.", tip: "Defense: migrate legacy 125 kHz access badges to encrypted 13.56 MHz DESFire + use RFID blocking sleeves if needed." },
-    { cat: "hardware", key: "WPA3-SAE", title: "Modern Wi-Fi Encryption", desc: "Simultaneous Authentication of Equals — blocks offline dictionary cracking of handshakes.", tip: "Always disable WPS, use WPA3 (or WPA2/WPA3 AES), and set a 16+ char random passphrase." },
-    { cat: "hardware", key: "Shear Line & Security Pins", title: "Pin-Tumbler Lock Defense", desc: "Plug turns only when key/driver pin splits align at the shear line. Spool & serrated pins resist picking.", tip: "Always anchor door strike plates with 3-inch screws into the framing stud." }
+    // HTML / CSS / JS
+    { cat: "webcode", key: '<form action="/login" method="POST">', title: "HTML Forms & Inputs", desc: "action = target URL, method = GET/POST, <input name='...'> = parameter names sent.", tip: "Always inspect <input type='hidden'> — hidden in UI does NOT mean secure." },
+    { cat: "webcode", key: '<a href="..."> · <script src="/app.js">', title: "HTML Links & Scripts", desc: "Shows all navigation routes and external JS files loaded by the page.", tip: "Open linked .js files in DevTools Sources to discover hidden API paths." },
+    { cat: "webcode", key: "#id · .class · display: none", title: "CSS Selectors & Visibility", desc: "# matches an element's id, . matches a class. CSS only controls visuals.", tip: "Security rule: hiding an admin button with CSS never protects the backend endpoint." },
+    { cat: "webcode", key: 'const / let · fetch("/api/items")', title: "JavaScript Variables & API Calls", desc: "const = fixed variable, let = changeable. fetch() sends HTTP requests from the browser.", tip: "Check DevTools → Network → Fetch/XHR to watch every fetch() call live." },
+    { cat: "webcode", key: "el.textContent vs el.innerHTML", title: "Safe vs Unsafe JS DOM Writes", desc: "textContent writes plain text safely; innerHTML parses raw HTML/JS (XSS risk).", tip: "Also watch document.cookie and localStorage when inspecting frontend auth." },
+
+    // SQL
+    { cat: "sql", key: "SELECT id, name FROM items WHERE id = 101;", title: "SQL SELECT & WHERE", desc: "Reads specific columns from a table matching a condition.", tip: "Use LIKE '%text%' for partial text matches." },
+    { cat: "sql", key: "INSERT INTO / UPDATE / DELETE FROM", title: "SQL Write Commands", desc: "INSERT adds rows, UPDATE modifies existing rows, DELETE removes rows.", tip: "Never run UPDATE or DELETE without a WHERE clause!" },
+    { cat: "sql", key: 'cur.execute("... WHERE id = ?", (val,))', title: "Parameterized SQL (Defense)", desc: "Passes user input strictly as data via '?' placeholder — blocks SQL injection.", tip: "Note the trailing comma in (val,) — required for a 1-item tuple in Python." },
+
+    // Networking & Ports
+    { cat: "ports", key: "22 (SSH) · 53 (DNS) · 80 (HTTP) · 443 (HTTPS)", title: "Core Internet Ports", desc: "SSH remote shell, DNS name lookup, unencrypted web, TLS-encrypted web.", tip: "80 sends plain text readable in Wireshark; 443 encrypts traffic with TLS." },
+    { cat: "ports", key: "21 (FTP) · 445 (SMB) · 3389 (RDP)", title: "High-Risk Exposed Ports", desc: "File transfer, Windows file sharing, Windows Remote Desktop.", tip: "Defense: 445 and 3389 should NEVER be exposed directly to the public internet." },
+    { cat: "ports", key: "3306 (MySQL) · 5432 (Postgres) · 8080/8888", title: "Databases & Local Dev", desc: "DB ports should stay localhost/private; 8080 = Burp default, 8888 = Blackbox Lab.", tip: "Verify DBs only listen on 127.0.0.1 or internal VPC." },
+    { cat: "ports", key: "200 · 302 · 401 · 403 · 404 · 500", title: "HTTP Status Codes", desc: "200 OK · 302 Redirect · 401 Login needed · 403 Denied · 404 Missing · 500 Crash.", tip: "401 vs 403 and unexpected 500s are your biggest clues when testing." },
+
+    // Wireshark
+    { cat: "wireshark", key: 'http · http.request.method == "POST"', title: "HTTP Packet Filters", desc: "Show plain HTTP traffic or isolate only POST requests (logins/writes).", tip: "Right-click any packet → Follow → HTTP Stream." },
+    { cat: "wireshark", key: "http.response.code >= 400 · tcp.port == 8888", title: "Errors & Port Filters", desc: "Spot 4xx/5xx errors or isolate a single port like your local lab.", tip: "Combine filters with && (AND) or || (OR)." },
+    { cat: "wireshark", key: "dns · tcp.flags.syn == 1 && tcp.flags.ack == 0", title: "DNS & Port Scan Detection", desc: "See all domains looked up, or every new TCP SYN connection attempt.", tip: "Hundreds of SYNs from one IP to many ports = port scan." },
+
+    // Hardware & RF
+    { cat: "hardware", key: "315 / 390 / 433 MHz · Rolling Code", title: "Sub-GHz Garage & Fobs", desc: "Modern openers use Rolling Codes (Security+ 2.0) so recorded signals are rejected.", tip: "Retire legacy fixed DIP-switch garage openers." },
+    { cat: "hardware", key: "915 MHz (US) · LoRa / Meshtastic", title: "Off-Grid Mesh Comms", desc: "License-free ISM band for AES-encrypted peer-to-peer text without cell towers.", tip: "Great companion radio for a Raspberry Pi cyberdeck." },
+    { cat: "hardware", key: "125 kHz vs 13.56 MHz · WPA3-SAE", title: "RFID/NFC & Wi-Fi Defense", desc: "13.56 MHz DESFire (AES) > 125 kHz Prox · WPA3-SAE stops offline Wi-Fi cracking.", tip: "Disable WPS and use 16+ char random Wi-Fi passphrases." },
+    { cat: "hardware", key: "Shear Line · Spool / Serrated Pins", title: "Physical Lock Mechanics", desc: "Pin-tumbler plugs rotate only when key/driver splits meet the shear line.", tip: "Anchor door strike plates with 3-inch screws into the framing stud." }
   ],
 
   labs: [
@@ -667,7 +692,7 @@ Each chamber holds a spring, a driver pin, and a key pin.`,
       offenseSteps: [
         "Start the local lab: python3 ~/Blackbox/Labs/http_lab_server.py",
         "Inspect root JSON & headers: curl -i http://127.0.0.1:8888/",
-        "Send a custom header to /echo: curl -i -H 'X-Operator: josh' 'http://127.0.0.1:8888/echo?test=1'",
+        'Send a custom header to /echo: curl -i -H "X-Operator: josh" "http://127.0.0.1:8888/echo?test=1"',
         "Inspect Set-Cookie flags: curl -i http://127.0.0.1:8888/cookie-demo"
       ],
       defenseSteps: [
@@ -709,9 +734,9 @@ Each chamber holds a spring, a driver pin, and a key pin.`,
     {
       id: "lab-4-portswigger-access",
       title: "Lab 4 · Web Access Control & Burp Suite (PortSwigger Academy)",
-      goal: "Use Burp Suite Community + your isolated testing browser on official free PortSwigger cloud labs.",
+      goal: "Use Burp Suite Community + its built-in isolated browser on official free PortSwigger cloud labs.",
       offenseSteps: [
-        "Open Burp Suite Community → Proxy → Open Browser (built-in isolated Chromium browser!).",
+        "Open Burp Suite → Proxy → Open Browser (built-in isolated Chromium browser!).",
         "Sign into free PortSwigger Web Security Academy → Learning Paths → Access Control.",
         "Intercept requests in Burp HTTP History and practice reading parameters, cookies, and status codes."
       ],

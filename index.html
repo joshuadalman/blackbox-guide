@@ -21,7 +21,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="app-icon.png?v=2" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" />
-  <link rel="stylesheet" href="styles.css?v=1.2" />
+  <link rel="stylesheet" href="styles.css?v=1.3" />
 </head>
 <body>
   <header class="topbar">
@@ -47,11 +47,11 @@
       </div>
 
       <nav class="nav-bar" aria-label="Primary Navigation">
-        <button class="nav-btn active" data-tab="study" type="button">Study</button>
+        <button class="nav-btn active" data-tab="study" type="button">Learn</button>
         <button class="nav-btn" data-tab="reps" type="button">Reps</button>
         <button class="nav-btn" data-tab="drills" type="button">Drills <span class="nav-pill" id="navWeakBadge" style="display:none;">0</span></button>
-        <button class="nav-btn" data-tab="reference" type="button">Reference</button>
-        <button class="nav-btn" data-tab="labs" type="button">Local Labs</button>
+        <button class="nav-btn" data-tab="reference" type="button">Cheat Sheet</button>
+        <button class="nav-btn" data-tab="labs" type="button">Labs</button>
       </nav>
     </div>
   </header>
@@ -77,15 +77,16 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 1: STUDY ==================== -->
+    <!-- ==================== TAB 1: LEARN (ORDERED BASIC -> APPLIED) ==================== -->
     <section class="tab-panel active" id="tab-study">
       <div class="filter-bar" id="studyTrackFilters" role="group" aria-label="Filter by Track">
-        <button class="filter-btn active" data-track="all" type="button">All Tracks</button>
-        <button class="filter-btn" data-track="networking" type="button">Networking &amp; Packets</button>
-        <button class="filter-btn" data-track="terminal" type="button">Terminal &amp; Tools</button>
-        <button class="filter-btn" data-track="python" type="button">Python</button>
-        <button class="filter-btn" data-track="secops" type="button">Offense &amp; Defense</button>
-        <button class="filter-btn" data-track="hardware" type="button">Hardware &amp; Physical</button>
+        <button class="filter-btn active" data-track="all" type="button">All (In Order)</button>
+        <button class="filter-btn" data-track="terminal" type="button">1. Terminal</button>
+        <button class="filter-btn" data-track="networking" type="button">2. Networking</button>
+        <button class="filter-btn" data-track="python" type="button">3. Python</button>
+        <button class="filter-btn" data-track="webcode" type="button">4. HTML / JS / SQL</button>
+        <button class="filter-btn" data-track="secops" type="button">5. Offense &amp; Defense</button>
+        <button class="filter-btn" data-track="hardware" type="button">6. Hardware &amp; Physical</button>
       </div>
       <div class="lesson-list" id="studyList"></div>
     </section>
@@ -120,9 +121,10 @@
         <div class="filter-bar" id="drillTrackFilters" style="margin-bottom:14px;">
           <button class="filter-btn active" data-dtrack="all" type="button">All</button>
           <button class="filter-btn" data-dtrack="weak" type="button">Weak / Missed</button>
-          <button class="filter-btn" data-dtrack="networking" type="button">Networking</button>
           <button class="filter-btn" data-dtrack="terminal" type="button">Terminal</button>
+          <button class="filter-btn" data-dtrack="networking" type="button">Networking</button>
           <button class="filter-btn" data-dtrack="python" type="button">Python</button>
+          <button class="filter-btn" data-dtrack="webcode" type="button">HTML / JS / SQL</button>
           <button class="filter-btn" data-dtrack="secops" type="button">Offense &amp; Defense</button>
           <button class="filter-btn" data-dtrack="hardware" type="button">Hardware &amp; Physical</button>
         </div>
@@ -131,24 +133,25 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 3: POCKET REFERENCE ==================== -->
+    <!-- ==================== TAB 4: CHEAT SHEET ==================== -->
     <section class="tab-panel" id="tab-reference">
       <div class="card">
         <div class="card-head">
           <div>
-            <h2 class="card-title">Pocket Field Reference</h2>
-            <p class="card-sub">Search ports, Wireshark filters, nmap flags, curl, HTTP headers, or Python recipes.</p>
+            <h2 class="card-title">Language &amp; Command Cheat Sheet</h2>
+            <p class="card-sub">Search Terminal, Python, HTML/CSS/JS, SQL, Ports, Wireshark, or Hardware &amp; RF.</p>
           </div>
         </div>
         <div class="ref-controls">
-          <input type="search" id="refSearchInput" class="search-input" placeholder="Search e.g. 443, http.request, nmap, socket, cookie, sql..." autocomplete="off" />
+          <input type="search" id="refSearchInput" class="search-input" placeholder="Search e.g. f-string, grep, fetch, SELECT, 443, http.request, WPA3..." autocomplete="off" />
           <div class="filter-bar" id="refCatFilters">
             <button class="filter-btn active" data-refcat="all" type="button">All</button>
-            <button class="filter-btn" data-refcat="ports" type="button">Ports</button>
-            <button class="filter-btn" data-refcat="wireshark" type="button">Wireshark</button>
-            <button class="filter-btn" data-refcat="cli" type="button">CLI &amp; Flags</button>
-            <button class="filter-btn" data-refcat="http" type="button">HTTP &amp; Headers</button>
+            <button class="filter-btn" data-refcat="terminal" type="button">Terminal</button>
             <button class="filter-btn" data-refcat="python" type="button">Python</button>
+            <button class="filter-btn" data-refcat="webcode" type="button">HTML / CSS / JS</button>
+            <button class="filter-btn" data-refcat="sql" type="button">SQL</button>
+            <button class="filter-btn" data-refcat="ports" type="button">Ports &amp; HTTP</button>
+            <button class="filter-btn" data-refcat="wireshark" type="button">Wireshark</button>
             <button class="filter-btn" data-refcat="hardware" type="button">Hardware &amp; RF</button>
           </div>
         </div>
@@ -193,7 +196,7 @@
         <div>
           <h2 class="card-title">Settings</h2>
           <div class="ver-line">
-            <span class="badge mono" id="ddVersionBadge">v1.2</span>
+            <span class="badge mono" id="ddVersionBadge">v1.3</span>
             <span class="ver-date">Updated Dec 29, 2026</span>
           </div>
         </div>
@@ -244,8 +247,8 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="curriculum.js?v=1.2"></script>
-  <script src="app.js?v=1.2"></script>
-  <script src="reps.js?v=1.2"></script>
+  <script src="curriculum.js?v=1.3"></script>
+  <script src="app.js?v=1.3"></script>
+  <script src="reps.js?v=1.3"></script>
 </body>
 </html>

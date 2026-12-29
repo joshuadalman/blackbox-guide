@@ -269,6 +269,28 @@ body {
 .ref-desc { font-size: 0.82rem; color: var(--ink); }
 .ref-tip { font-size: 0.76rem; color: var(--muted); }
 
+/* Ordered Track Sections */
+.track-section { margin-bottom: 16px; }
+.track-section-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px; padding-bottom: 5px;
+  border-bottom: 2px solid var(--border-strong);
+}
+.track-section-title {
+  font-size: 0.86rem; font-weight: 900; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--primary);
+}
+.teach-callout {
+  margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+  background: var(--primary-soft); border-left: 3px solid var(--primary);
+  font-size: 0.82rem; color: var(--ink);
+}
+.rep-select {
+  max-width: 220px; padding: 5px 8px; border-radius: 8px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+  font: inherit; font-size: 0.78rem; font-weight: 700;
+}
+
 /* Terminal & Python Reps */
 .sim-terminal {
   background: var(--code-bg); border: 1px solid var(--border-strong);

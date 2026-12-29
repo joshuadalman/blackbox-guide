@@ -1,4 +1,4 @@
-// Blackbox v1.2 — Lean Terminal Reps (with real practice FS) + Python Typing Reps
+// Blackbox v1.3 — Ordered Basic -> Advanced Terminal Reps & Python Reps (with Quick Teach + Prev/Jump/Next)
 (() => {
   const STORAGE_KEY = "blackbox_reps_v1";
   const $ = (id) => document.getElementById(id);
@@ -14,11 +14,7 @@
     "~/Blackbox/Labs": { type: "dir", children: ["http_lab_server.py", "access.log"] },
     "~/Blackbox/Labs/http_lab_server.py": {
       type: "file",
-      content: [
-        'HOST = "127.0.0.1"',
-        "PORT = 8888",
-        '# Endpoints: /, /echo, /status?code=403, /cookie-demo, /items'
-      ].join("\n")
+      content: 'HOST = "127.0.0.1"\nPORT = 8888\n# Endpoints: /, /echo, /status?code=403, /cookie-demo, /items'
     },
     "~/Blackbox/Labs/access.log": {
       type: "file",
@@ -36,11 +32,7 @@
     "~/Blackbox/Tools": { type: "dir", children: ["log_analyzer.py"] },
     "~/Blackbox/Tools/log_analyzer.py": {
       type: "file",
-      content: [
-        "from collections import Counter",
-        "from pathlib import Path",
-        'LOG_PATH = Path.home() / "Blackbox" / "Labs" / "access.log"'
-      ].join("\n")
+      content: 'from collections import Counter\nfrom pathlib import Path\nLOG_PATH = Path.home() / "Blackbox" / "Labs" / "access.log"'
     },
     "~/Blackbox/PCAPs": { type: "dir", children: ["lab2.pcap"] },
     "~/Blackbox/PCAPs/lab2.pcap": {
@@ -55,108 +47,188 @@
     "~/Blackbox/Reports": { type: "dir", children: [] }
   };
 
+  // Ordered strictly Basic -> Core -> Applied
   const TERM_REPS = [
     {
       id: "tr-1",
-      goal: "Print your current working directory path.",
+      level: "Basic",
+      title: "Where Am I? (pwd)",
+      teach: "pwd stands for 'Print Working Directory' — it shows the full folder path you are currently inside.",
+      goal: "Print your current working directory.",
+      pattern: "p _ _",
       hint: "pwd",
       check: (cmd) => /^pwd$/i.test(cmd)
     },
     {
       id: "tr-2",
-      goal: "List ALL files in the current folder, including hidden dot-files (like .env.example).",
+      level: "Basic",
+      title: "List Hidden Files (ls -la)",
+      teach: "ls lists files. Adding -l shows details (permissions/sizes) and -a reveals hidden files starting with a dot (like .env.example).",
+      goal: "List ALL files in the current folder including hidden dot-files.",
+      pattern: "ls -_ _",
       hint: "ls -la",
       check: (cmd) => /^ls\s+(-[a-z]*a[a-z]*|-l\s+-a|-a\s+-l)(\s+.*)?$/i.test(cmd)
     },
     {
       id: "tr-3",
+      level: "Basic",
+      title: "Move Into a Folder (cd)",
+      teach: "cd stands for 'Change Directory'. Example: cd Notes moves into Notes; cd .. moves back up one folder.",
       goal: "Change directory into the Labs folder.",
+      pattern: "cd ____",
       hint: "cd Labs",
-      check: (cmd, cwd) => cwd === "~/Blackbox/Labs" || /^cd\s+(\~\/Blackbox\/)?Labs\/?$/.test(cmd)
+      check: (cmd, cwd) => cwd === "~/Blackbox/Labs" || /^cd\s+(~\/Blackbox\/)?Labs\/?$/.test(cmd)
     },
     {
       id: "tr-4",
-      goal: "Display the last 3 lines of access.log using tail.",
+      level: "Basic",
+      title: "Read End of a Log (tail)",
+      teach: "tail prints the last lines of a file. Use -n 3 to see just the last 3 lines (great for checking fresh log entries).",
+      goal: "Display the last 3 lines of access.log.",
+      pattern: "tail -n _ access.log",
       hint: "tail -n 3 access.log",
       check: (cmd) => /^tail\s+(-n\s*3|-3)\s+.*access\.log$/.test(cmd)
     },
     {
       id: "tr-5",
-      goal: "Search access.log for every line containing 404 using grep.",
+      level: "Core",
+      title: "Filter a Log (grep)",
+      teach: "grep searches a file and prints only matching lines. Format: grep <word> <filename>.",
+      goal: "Search access.log for every line containing 404.",
+      pattern: "grep ___ access.log",
       hint: "grep 404 access.log",
       check: (cmd) => /^grep\s+["']?404["']?\s+.*access\.log$/.test(cmd)
     },
     {
       id: "tr-6",
-      goal: "Use grep -E to find all 401, 403, or 500 error lines in access.log.",
+      level: "Core",
+      title: "Match Multiple Errors (grep -E)",
+      teach: "grep -E lets you use '|' (OR) inside quotes to match several status codes at once.",
+      goal: "Find all 401, 403, or 500 lines in access.log using grep -E.",
+      pattern: 'grep -E "___|___|___" access.log',
       hint: 'grep -E "401|403|500" access.log',
       check: (cmd) => /^grep\s+-E\s+["']?.*401.*403.*500.*["']?\s+.*access\.log$/.test(cmd)
     },
     {
       id: "tr-7",
-      goal: "Fetch raw HTTP headers AND body from http://127.0.0.1:8888/cookie-demo using curl.",
+      level: "Core",
+      title: "Raw HTTP Headers (curl -i)",
+      teach: "curl fetches a URL from your terminal. Adding -i prints the HTTP status code and response headers above the body.",
+      goal: "Fetch raw headers + body from http://127.0.0.1:8888/cookie-demo.",
+      pattern: "curl -i http://127.0.0.1:8888/___________",
       hint: "curl -i http://127.0.0.1:8888/cookie-demo",
       check: (cmd) => /^curl\s+-[iv]+\s+["']?http:\/\/127\.0\.0\.1:8888\/cookie-demo["']?$/.test(cmd)
     },
     {
       id: "tr-8",
-      goal: 'Send a quoted curl -i request with a query string to http://127.0.0.1:8888/echo?test=1 (safe for macOS zsh!).',
+      level: "Core",
+      title: "Quoting '?' in macOS zsh",
+      teach: 'In macOS zsh, "?" is a wildcard character. Always wrap URLs with a query string (?test=1) in double quotes.',
+      goal: 'Fetch http://127.0.0.1:8888/echo?test=1 with curl -i (properly quoted!).',
+      pattern: 'curl -i "http://127.0.0.1:8888/____?____=_"',
       hint: 'curl -i "http://127.0.0.1:8888/echo?test=1"',
       check: (cmd) => /^curl\s+-[iv]+\s+["']http:\/\/127\.0\.0\.1:8888\/echo\?test=1["']$/.test(cmd)
     },
     {
       id: "tr-9",
-      goal: "Run an nmap service/version scan on localhost (127.0.0.1) for port 8888 only.",
+      level: "Applied",
+      title: "Service Version Scan (nmap)",
+      teach: "nmap -sV detects the exact software version running on open ports, and -p <port> limits the scan to one port.",
+      goal: "Run nmap -sV against 127.0.0.1 on port 8888 only.",
+      pattern: "nmap -sV -p ____ 127.0.0.1",
       hint: "nmap -sV -p 8888 127.0.0.1",
       check: (cmd) => /^nmap\s+((-sV\s+-p\s*8888)|(-p\s*8888\s+-sV))\s+(127\.0\.0\.1|localhost)$/.test(cmd)
     },
     {
       id: "tr-10",
-      goal: "Blue Team check: list all listening TCP ports on your Mac using lsof.",
+      level: "Applied",
+      title: "Check Mac Open Ports (lsof)",
+      teach: "Blue Team check: lsof -nP -iTCP -sTCP:LISTEN lists every program listening on TCP ports on your Mac.",
+      goal: "List all listening TCP ports on your Mac using lsof.",
+      pattern: "lsof -nP -iTCP -sTCP:______",
       hint: "lsof -nP -iTCP -sTCP:LISTEN",
       check: (cmd) => /^lsof\s+-nP\s+-iTCP\s+-sTCP:LISTEN$/.test(cmd)
     },
     {
       id: "tr-11",
-      goal: "Run your Python Blue Team log analyzer script in ~/Blackbox/Tools/log_analyzer.py.",
+      level: "Applied",
+      title: "Run Your Python Tool",
+      teach: "Run any Python file by typing python3 followed by its path.",
+      goal: "Run your Blue Team log analyzer at ~/Blackbox/Tools/log_analyzer.py.",
+      pattern: "python3 ~/Blackbox/Tools/______________.py",
       hint: "python3 ~/Blackbox/Tools/log_analyzer.py",
       check: (cmd) => /^python3\s+(~\/Blackbox\/Tools\/|Tools\/|\.\.\/Tools\/)?log_analyzer\.py$/.test(cmd)
     },
     {
       id: "tr-12",
-      goal: "Capture local loopback (lo0) packets on port 8888 into lab2.pcap using sudo tcpdump.",
+      level: "Applied",
+      title: "Capture Local Packets (tcpdump)",
+      teach: "sudo tcpdump -i lo0 captures loopback packets on macOS; -w <file.pcap> saves them for Wireshark; port 8888 filters to your lab.",
+      goal: "Capture lo0 port 8888 packets into lab2.pcap.",
+      pattern: "sudo tcpdump -i lo0 -w ____.pcap port ____",
       hint: "sudo tcpdump -i lo0 -w lab2.pcap port 8888",
       check: (cmd) => /^sudo\s+tcpdump\s+-i\s+lo0\s+.*-w\s+\S+\.pcap\s+port\s+8888$/.test(cmd)
     }
   ];
 
+  // Ordered strictly Basic (zero prior knowledge) -> Core -> Applied
   const PYTHON_REPS = [
     {
+      id: "py-0a",
+      level: "Basic",
+      topic: "1. Storing Text (Variables & Strings)",
+      teach: 'In Python, a string is text wrapped in quotes ("like this"). You save it to a variable using =, like name = "josh".',
+      context: "# No setup needed — write your first variable!",
+      goal: 'Create a variable named host set to the string "127.0.0.1".',
+      pattern: 'host = "_________"',
+      hint: 'host = "127.0.0.1"',
+      accepted: ['host = "127.0.0.1"', "host = '127.0.0.1'"],
+      explain: 'Strings always need quotes (" " or \' \'). Numbers like port = 8888 do NOT use quotes.'
+    },
+    {
+      id: "py-0b",
+      level: "Basic",
+      topic: "2. Storing a Number (Integer)",
+      teach: "Whole numbers (integers) are written WITHOUT quotes so Python knows it can do math or use them as port numbers.",
+      context: 'host = "127.0.0.1"',
+      goal: "Create a variable named port set to the number 8888 (no quotes!).",
+      pattern: "port = ____",
+      hint: "port = 8888",
+      accepted: ["port = 8888"],
+      explain: "8888 is an integer (int). If you put quotes around \"8888\", it becomes text instead of a number."
+    },
+    {
       id: "py-1",
-      topic: "Variables & F-Strings",
+      level: "Basic",
+      topic: "3. f-Strings (Formatted Strings)",
+      teach: 'The "f" in an f-string stands for FORMATTED. Putting f right before quotes lets you drop variables directly inside {curly braces}: e.g., f"hi {name}".',
       context: 'host = "127.0.0.1"\nport = 8888',
-      goal: 'Write a 1-line f-string building url as "http://127.0.0.1:8888" using host and port.',
+      goal: 'Use an f-string to set url to "http://127.0.0.1:8888" using {host} and {port}.',
+      pattern: 'url = f"http://{____}:{____}"',
       hint: 'url = f"http://{host}:{port}"',
-      accepted: [
-        'url = f"http://{host}:{port}"',
-        "url = f'http://{host}:{port}'"
-      ],
-      explain: 'f-strings let you inject variables cleanly into URLs, headers, and log messages without messy "+" concatenation.'
+      accepted: ['url = f"http://{host}:{port}"', "url = f'http://{host}:{port}'"],
+      explain: 'Python sees the leading f and replaces {host} with 127.0.0.1 and {port} with 8888 → "http://127.0.0.1:8888".'
     },
     {
       id: "py-2",
-      topic: "Lists & Loops",
+      level: "Basic",
+      topic: "4. Lists & For-Loops",
+      teach: "A list uses [square brackets]. A for-loop steps through each item one by one: 'for item in my_list:' (don't forget the colon ':' at the end!).",
       context: "ports = [22, 80, 443, 8888]",
-      goal: "Write the for-loop header line to iterate over each port in ports.",
+      goal: "Write the for-loop header line to step through each port in ports.",
+      pattern: "for ____ in _____:",
       hint: "for port in ports:",
       accepted: ["for port in ports:", "for p in ports:"],
-      explain: "Every Python loop ends with a colon (:) and indents the body 4 spaces underneath."
+      explain: "Every Python loop ends with a colon (:) and the indented lines beneath it run once per item in the list."
     },
     {
       id: "py-3",
-      topic: "Dictionaries (JSON Data)",
+      level: "Core",
+      topic: "5. Dictionaries (Reading JSON Data)",
+      teach: 'A dictionary (dict) maps keys to values inside {curly braces}, just like web JSON. Use resp.get("key") to safely pull a value without crashing.',
       context: 'resp = {"status": 200, "owner": "alex", "role": "user"}',
-      goal: 'Access the "role" value safely using .get() and store it in variable role.',
+      goal: 'Read the "role" value using .get() and save it into variable role.',
+      pattern: 'role = resp.get("____")',
       hint: 'role = resp.get("role")',
       accepted: [
         'role = resp.get("role")',
@@ -164,22 +236,28 @@
         'role = resp["role"]',
         "role = resp['role']"
       ],
-      explain: 'resp.get("role") returns None instead of crashing with KeyError if a web API omits a field.'
+      explain: 'resp.get("role") returns "user" — and returns None instead of crashing if an API skips that field.'
     },
     {
       id: "py-4",
-      topic: "Splitting Log Lines",
+      level: "Core",
+      topic: "6. Splitting a Log Line",
+      teach: "Calling .split() on a string chops it into a list of words separated by spaces so you can grab the IP or status code by position.",
       context: 'line = "2026-12-29 11:10:15 127.0.0.1 GET /admin 403"',
-      goal: "Split line on whitespace into a list named parts.",
+      goal: "Split line on spaces and save the resulting list into parts.",
+      pattern: "parts = line._____()",
       hint: "parts = line.split()",
       accepted: ["parts = line.split()", 'parts = line.split(" ")', "parts = line.split(' ')"],
-      explain: "line.split() breaks a raw log line into indexed pieces: parts[2] is the IP, parts[5] is the status code."
+      explain: "Now parts[2] is '127.0.0.1' and parts[5] is '403' — that's how log analyzers parse thousands of lines fast."
     },
     {
       id: "py-5",
-      topic: "Filtering Errors",
+      level: "Core",
+      topic: "7. Filtering 4xx & 5xx Errors (if)",
+      teach: 'if statements check a condition and end with a colon (:). .startswith(("4", "5")) checks whether text starts with 4 OR 5.',
       context: 'status = "403"',
-      goal: 'Write the if statement checking whether status starts with "4" or "5".',
+      goal: 'Write the if line checking if status starts with "4" or "5".',
+      pattern: 'if status.startswith(("4", "5")):',
       hint: 'if status.startswith(("4", "5")):',
       accepted: [
         'if status.startswith(("4", "5")):',
@@ -187,13 +265,16 @@
         'if status.startswith("4") or status.startswith("5"):',
         "if status.startswith('4') or status.startswith('5'):"
       ],
-      explain: 'startswith() accepts a tuple of prefixes — super handy for catching all 4xx and 5xx HTTP errors in one check.'
+      explain: 'Passing a tuple ("4", "5") to startswith() catches all client (4xx) and server (5xx) HTTP errors cleanly.'
     },
     {
       id: "py-6",
-      topic: "Reading a Log File Safely",
+      level: "Core",
+      topic: "8. Reading a File Safely (with open)",
+      teach: "Using 'with open(path) as f:' opens a file and automatically closes it when done. Always ends with a colon (:).",
       context: 'path = "access.log"',
-      goal: "Write the 'with open(...)' header line to open path for reading as variable f.",
+      goal: "Write the 'with open(...)' line to open path as variable f.",
+      pattern: "with open(____) as _:",
       hint: 'with open(path, "r") as f:',
       accepted: [
         'with open(path, "r") as f:',
@@ -202,74 +283,65 @@
         'with open("access.log", "r") as f:',
         'with open("access.log") as f:'
       ],
-      explain: "Using 'with open(...) as f:' guarantees Python closes the file cleanly even if an error happens."
+      explain: "Inside the indented block, 'for line in f:' reads one line at a time without wasting RAM."
     },
     {
       id: "py-7",
-      topic: "Counting IPs with Counter",
+      level: "Applied",
+      topic: "9. Counting IPs (Counter)",
+      teach: "Counter() acts like a tally sheet where every new IP starts at 0. Use += 1 to add 1 to its count.",
       context: "from collections import Counter\nip_counts = Counter()\nip = '127.0.0.1'",
-      goal: "Increment the count for ip in ip_counts by 1.",
+      goal: "Add 1 to ip_counts for ip.",
+      pattern: "ip_counts[__] += _",
       hint: "ip_counts[ip] += 1",
       accepted: ["ip_counts[ip] += 1", "ip_counts[ip] = ip_counts[ip] + 1"],
-      explain: "Counter starts every missing key at 0 automatically — perfect for counting requests or 404 bursts per IP."
+      explain: "Great for Blue Team scripts that detect when one IP triggers a sudden spike of 404s or 401s."
     },
     {
       id: "py-8",
-      topic: "Decoding Base64 Tokens",
+      level: "Applied",
+      topic: "10. Decoding Base64 Tokens",
+      teach: "base64.b64decode(raw) turns Base64 into raw bytes, and .decode() converts those bytes into readable UTF-8 text.",
       context: 'import base64\nraw = "eyJyb2xlIjogInVzZXIifQ=="',
-      goal: "Decode raw from Base64 into a UTF-8 string stored in text.",
+      goal: "Decode raw from Base64 into a readable string stored in text.",
+      pattern: "text = base64.b64decode(___).decode()",
       hint: "text = base64.b64decode(raw).decode()",
       accepted: [
         "text = base64.b64decode(raw).decode()",
         'text = base64.b64decode(raw).decode("utf-8")',
         "text = base64.b64decode(raw).decode('utf-8')"
       ],
-      explain: "b64decode() returns raw bytes, so adding .decode() turns it into a readable Python string."
+      explain: "Base64 is encoding, not encryption — you'll see it constantly in cookies, JWTs, and Basic Auth headers."
     },
     {
       id: "py-9",
-      topic: "Parsing JSON Responses",
-      context: 'import json\nbody = \'{"ok": true, "count": 3}\'',
-      goal: "Parse the JSON string body into a Python dict named data.",
-      hint: "data = json.loads(body)",
-      accepted: ["data = json.loads(body)"],
-      explain: "json.loads() ('load string') converts raw HTTP JSON text into a Python dict you can inspect."
-    },
-    {
-      id: "py-10",
-      topic: "TCP Port Check (Socket)",
+      level: "Applied",
+      topic: "11. TCP Port Probe (socket)",
+      teach: 's.connect_ex((host, port)) tries a TCP handshake (note the double parentheses — it takes a tuple!). Returns 0 when OPEN.',
       context: "import socket\ns = socket.socket()\ns.settimeout(0.5)",
-      goal: 'Call connect_ex on ("127.0.0.1", 8888) and save the return code in res.',
+      goal: 'Check ("127.0.0.1", 8888) with s.connect_ex and store the result in res.',
+      pattern: 'res = s.connect_ex(("127.0.0.1", ____))',
       hint: 'res = s.connect_ex(("127.0.0.1", 8888))',
       accepted: [
         'res = s.connect_ex(("127.0.0.1", 8888))',
         "res = s.connect_ex(('127.0.0.1', 8888))"
       ],
-      explain: "connect_ex takes a (host, port) tuple and returns 0 when the TCP handshake succeeds (port open)."
+      explain: "If res == 0, the port completed the 3-way handshake and is OPEN."
     },
     {
-      id: "py-11",
-      topic: "Safe Parameterized SQL",
+      id: "py-10",
+      level: "Applied",
+      topic: "12. Safe Parameterized SQL",
+      teach: 'Never use f-strings in SQL! Put "?" where the value goes and pass a 1-item tuple (q,) as the second argument.',
       context: 'q = "coffee"\n# cur is an active sqlite3 cursor',
       goal: 'Run cur.execute safely using "?" to select * from items where name = q.',
+      pattern: 'cur.execute("SELECT * FROM items WHERE name = ?", (_,))',
       hint: 'cur.execute("SELECT * FROM items WHERE name = ?", (q,))',
       accepted: [
         'cur.execute("SELECT * FROM items WHERE name = ?", (q,))',
         "cur.execute('SELECT * FROM items WHERE name = ?', (q,))"
       ],
-      explain: "Notice the trailing comma in (q,) — that makes it a 1-item tuple so sqlite3 binds q strictly as data, blocking SQL injection."
-    },
-    {
-      id: "py-12",
-      topic: "Making an HTTP Request (Stdlib)",
-      context: 'import urllib.request\nurl = "http://127.0.0.1:8888/items"',
-      goal: "Open url with a 3-second timeout using a 'with' statement as variable resp.",
-      hint: "with urllib.request.urlopen(url, timeout=3) as resp:",
-      accepted: [
-        "with urllib.request.urlopen(url, timeout=3) as resp:",
-        "with urllib.request.urlopen(url) as resp:"
-      ],
-      explain: "Always pass timeout=3 (or 5) in security scripts so a firewalled/hung server never freezes your script."
+      explain: "The trailing comma in (q,) makes it a 1-item tuple so SQLite binds q strictly as data, blocking SQL injection."
     }
   ];
 
@@ -286,13 +358,13 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(PROG)); } catch {}
   }
 
-  let MODE = "terminal"; // "terminal" | "python"
+  let MODE = "terminal";
   let CWD = "~/Blackbox";
   let TERM_IDX = 0;
   let PY_IDX = 0;
   let HISTORY_LINES = [
     { cls: "t-muted", text: "Blackbox Practice Shell — virtual ~/Blackbox workspace (no server needed)." },
-    { cls: "t-muted", text: 'Type real macOS/Linux commands or "help" to see supported commands.' }
+    { cls: "t-muted", text: 'Read the Quick Teach above, then type the command below (or "help").' }
   ];
 
   function esc(s) {
@@ -338,7 +410,7 @@
     const bin = parts[0];
 
     if (bin === "help") {
-      out = "Supported practice commands:\n  pwd, ls, ls -la, cd <dir>, cat <file>, tail -n <N> <file>,\n  grep [-E] <pattern> <file>, curl -i <url>, nmap -sV -p 8888 127.0.0.1,\n  lsof -nP -iTCP -sTCP:LISTEN, python3 ~/Blackbox/Tools/log_analyzer.py,\n  sudo tcpdump -i lo0 -w lab2.pcap port 8888, clear";
+      out = "Supported commands:\n  pwd, ls, ls -la, cd <dir>, cat <file>, tail -n <N> <file>,\n  grep [-E] <pattern> <file>, curl -i <url>, nmap -sV -p 8888 127.0.0.1,\n  lsof -nP -iTCP -sTCP:LISTEN, python3 ~/Blackbox/Tools/log_analyzer.py,\n  sudo tcpdump -i lo0 -w lab2.pcap port 8888, clear";
     } else if (bin === "pwd") {
       out = CWD.replace("~", "/Users/jdalman");
     } else if (bin === "ls") {
@@ -354,8 +426,7 @@
         if (longFmt) {
           out = list.map((n) => {
             const child = FS[`${dirKey}/${n}`];
-            const flag = child?.type === "dir" ? "drwxr-xr-x" : "-rw-r--r--";
-            return `${flag}  jdalman  staff  ${n}`;
+            return `${child?.type === "dir" ? "drwxr-xr-x" : "-rw-r--r--"}  jdalman  staff  ${n}`;
           }).join("\n") || "(empty)";
         } else {
           out = list.join("   ") || "(empty)";
@@ -363,25 +434,19 @@
       }
     } else if (bin === "cd") {
       const next = resolvePath(parts[1] || "~");
-      if (FS[next] && FS[next].type === "dir") {
-        CWD = next;
-      } else {
-        out = `cd: no such file or directory: ${parts[1] || ""}`;
-      }
+      if (FS[next] && FS[next].type === "dir") CWD = next;
+      else out = `cd: no such file or directory: ${parts[1] || ""}`;
     } else if (bin === "cat") {
-      const fKey = resolvePath(parts[1] || "");
-      const node = FS[fKey];
+      const node = FS[resolvePath(parts[1] || "")];
       out = node?.type === "file" ? node.content : `cat: ${parts[1] || ""}: No such file`;
     } else if (bin === "tail") {
       let n = 10;
-      let fileArg = parts[parts.length - 1];
+      const fileArg = parts[parts.length - 1];
       const nIdx = parts.indexOf("-n");
       if (nIdx !== -1 && parts[nIdx + 1]) n = Math.max(1, parseInt(parts[nIdx + 1], 10) || 10);
       else if (parts[1] && /^-\d+$/.test(parts[1])) n = parseInt(parts[1].slice(1), 10);
       const node = FS[resolvePath(fileArg)];
-      out = node?.type === "file"
-        ? node.content.split("\n").slice(-n).join("\n")
-        : `tail: ${fileArg}: No such file`;
+      out = node?.type === "file" ? node.content.split("\n").slice(-n).join("\n") : `tail: ${fileArg}: No such file`;
     } else if (bin === "grep") {
       const isExt = parts.includes("-E");
       const cleanArgs = parts.slice(1).filter((p) => p !== "-E" && p !== "-i");
@@ -403,37 +468,41 @@
       if (cmd.includes("?") && !/["'][^"']*\?[^"']*["']/.test(cmd)) {
         out = `zsh: no matches found: ${parts[parts.length - 1]}\n(Tip: wrap URLs containing ? in quotes!)`;
       } else if (cmd.includes("/cookie-demo")) {
-        out = 'HTTP/1.1 200 OK\nServer: BlackboxLab/1.0\nContent-Type: application/json\nSet-Cookie: lab_session=demo123; Path=/; HttpOnly; SameSite=Lax\n\n{"message": "Inspect the Set-Cookie header in curl -i or Wireshark."}';
+        out = 'HTTP/1.1 200 OK\nServer: BlackboxLab/1.0\nSet-Cookie: lab_session=demo123; Path=/; HttpOnly; SameSite=Lax\n\n{"message": "Inspect Set-Cookie."}';
       } else if (cmd.includes("/echo")) {
-        out = 'HTTP/1.1 200 OK\nServer: BlackboxLab/1.0\nContent-Type: application/json\n\n{"method": "GET", "path": "/echo", "query": {"test": ["1"]}}';
-      } else if (cmd.includes("/items")) {
-        out = 'HTTP/1.1 200 OK\nServer: BlackboxLab/1.0\nContent-Type: application/json\n\n{"items": [{"id": 101, "name": "Field Notebook"}, {"id": 102, "name": "Network Cable"}]}';
+        out = 'HTTP/1.1 200 OK\nServer: BlackboxLab/1.0\n\n{"method": "GET", "path": "/echo", "query": {"test": ["1"]}}';
       } else {
-        out = 'HTTP/1.1 200 OK\nServer: BlackboxLab/1.0\nContent-Type: application/json\n\n{"service": "Blackbox Local HTTP & Log Lab", "bind": "127.0.0.1:8888"}';
+        out = 'HTTP/1.1 200 OK\nServer: BlackboxLab/1.0\n\n{"service": "Blackbox Local HTTP Lab", "bind": "127.0.0.1:8888"}';
       }
     } else if (bin === "nmap") {
-      out = "Starting Nmap 7.95 against 127.0.0.1\nPORT     STATE SERVICE VERSION\n8888/tcp open  http    BlackboxLab/1.0 Python/3.14\nNmap done: 1 IP address (1 host up) scanned in 0.24 seconds";
+      out = "PORT     STATE SERVICE VERSION\n8888/tcp open  http    BlackboxLab/1.0 Python/3.14";
     } else if (bin === "lsof") {
       out = "COMMAND   PID    USER   TYPE NODE NAME\npython3  4122 jdalman   IPv4 TCP 127.0.0.1:8796 (LISTEN)\npython3  4810 jdalman   IPv4 TCP 127.0.0.1:8888 (LISTEN)";
     } else if (bin === "python3" && cmd.includes("log_analyzer.py")) {
-      out = "=== Blackbox Log Summary (8 requests) ===\nRequests by IP: {'127.0.0.1': 8}\nStatus Codes:   {'200': 3, '403': 1, '404': 2, '401': 1, '500': 1}\nRecent 4xx/5xx Events (5 total):\n  ! 2026-12-29 11:10:15 127.0.0.1 GET /status?code=403 403\n  ! 2026-12-29 11:10:31 127.0.0.1 GET /status?code=500 500";
+      out = "=== Blackbox Log Summary (8 requests) ===\nRequests by IP: {'127.0.0.1': 8}\nStatus Codes:   {'200': 3, '403': 1, '404': 2, '401': 1, '500': 1}";
     } else if (bin === "sudo" && parts[1] === "tcpdump") {
-      out = "tcpdump: listening on lo0, link-type NULL (BSD loopback), snapshot length 524288 bytes\n42 packets captured → saved to lab2.pcap";
+      out = "tcpdump: listening on lo0, snapshot length 524288 bytes\n42 packets captured → saved to lab2.pcap";
     } else {
       out = `zsh: command not found in practice shell: ${bin} (type 'help' for supported commands)`;
     }
 
     if (out) HISTORY_LINES.push({ cls: "t-out", text: out });
 
-    // Check active rep completion
+    // Check current rep ONLY and auto-advance cleanly if it's newly completed
     const rep = TERM_REPS[TERM_IDX];
     if (rep && rep.check(cmd, CWD)) {
       PROG.termDone[rep.id] = true;
       saveProgress();
-      HISTORY_LINES.push({ cls: "t-ok", text: `✓ Rep ${TERM_IDX + 1} complete! Tap "Next Rep" or keep exploring.` });
+      const finishedNum = TERM_IDX + 1;
+      if (TERM_IDX < TERM_REPS.length - 1) {
+        TERM_IDX += 1;
+        HISTORY_LINES.push({ cls: "t-ok", text: `✓ Rep ${finishedNum} (${rep.title}) complete! Moved to Rep ${TERM_IDX + 1}.` });
+      } else {
+        HISTORY_LINES.push({ cls: "t-ok", text: `✓ Rep ${finishedNum} complete! You finished all Terminal Reps.` });
+      }
     }
 
-    if (HISTORY_LINES.length > 40) HISTORY_LINES = HISTORY_LINES.slice(-40);
+    if (HISTORY_LINES.length > 36) HISTORY_LINES = HISTORY_LINES.slice(-36);
     renderReps();
   }
 
@@ -446,32 +515,51 @@
     if (!box) return;
     const termCount = TERM_REPS.filter((r) => PROG.termDone[r.id]).length;
     const pyCount = PYTHON_REPS.filter((r) => PROG.pyDone[r.id]).length;
+    const list = MODE === "terminal" ? TERM_REPS : PYTHON_REPS;
+    const curIdx = MODE === "terminal" ? TERM_IDX : PY_IDX;
+    const doneMap = MODE === "terminal" ? PROG.termDone : PROG.pyDone;
 
-    const headerHtml = `
-      <div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+    const navHtml = `
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
         <div class="pill-group" role="group" aria-label="Reps Mode">
-          <button class="pill-btn ${MODE === "terminal" ? "active" : ""}" id="btnModeTerminal" type="button">Terminal Reps (${termCount}/${TERM_REPS.length})</button>
-          <button class="pill-btn ${MODE === "python" ? "active" : ""}" id="btnModePython" type="button">Python Reps (${pyCount}/${PYTHON_REPS.length})</button>
+          <button class="pill-btn ${MODE === "terminal" ? "active" : ""}" id="btnModeTerminal" type="button">Terminal (${termCount}/${TERM_REPS.length})</button>
+          <button class="pill-btn ${MODE === "python" ? "active" : ""}" id="btnModePython" type="button">Python (${pyCount}/${PYTHON_REPS.length})</button>
         </div>
-        <button class="btn btn-sm" id="btnNextRep" type="button">Next Rep →</button>
+        <div class="row" style="gap:6px;">
+          <button class="btn btn-sm" id="btnPrevRep" type="button">← Prev</button>
+          <select id="repJumpSelect" class="rep-select" aria-label="Jump to Rep">
+            ${list.map((r, i) => `
+              <option value="${i}" ${i === curIdx ? "selected" : ""}>
+                ${doneMap[r.id] ? "✓ " : ""}${i + 1}. [${r.level}] ${esc(r.title || r.topic)}
+              </option>`).join("")}
+          </select>
+          <button class="btn btn-sm btn-primary" id="btnNextRep" type="button">Next →</button>
+        </div>
       </div>`;
 
     if (MODE === "terminal") {
-      const rep = TERM_REPS[TERM_IDX % TERM_REPS.length];
+      const rep = TERM_REPS[TERM_IDX];
       const done = Boolean(PROG.termDone[rep.id]);
       box.innerHTML = `
-        ${headerHtml}
+        ${navHtml}
         <div class="card-soft" style="margin-bottom:10px;">
           <div class="row-between" style="flex-wrap:wrap;">
-            <span class="badge badge-accent mono">Rep ${TERM_IDX + 1} / ${TERM_REPS.length}</span>
             <div class="row" style="gap:6px;">
+              <span class="badge badge-accent mono">Rep ${TERM_IDX + 1} / ${TERM_REPS.length} · ${esc(rep.level)}</span>
               ${done ? `<span class="badge badge-good">✓ Done</span>` : ""}
-              <button class="btn btn-xs" id="btnTermHint" type="button">Hint</button>
+            </div>
+            <div class="row" style="gap:6px;">
+              <button class="btn btn-xs" id="btnTermPattern" type="button">Pattern Hint</button>
+              <button class="btn btn-xs" id="btnTermAnswer" type="button">Show Answer</button>
             </div>
           </div>
-          <div style="font-weight:800;font-size:0.9rem;margin-top:6px;">${esc(rep.goal)}</div>
-          <div id="termHintBox" style="display:none;margin-top:6px;font-size:0.78rem;color:var(--muted);">
-            Try: <code class="mono">${esc(rep.hint)}</code>
+          <div style="font-weight:800;font-size:0.92rem;margin-top:7px;">${esc(rep.goal)}</div>
+          <div class="teach-callout"><strong>Quick Teach:</strong> ${esc(rep.teach)}</div>
+          <div id="termPatternBox" style="display:none;margin-top:6px;font-size:0.8rem;">
+            Pattern: <code class="mono">${esc(rep.pattern)}</code>
+          </div>
+          <div id="termAnswerBox" style="display:none;margin-top:6px;font-size:0.8rem;">
+            Exact command: <code class="mono">${esc(rep.hint)}</code>
           </div>
         </div>
 
@@ -481,7 +569,7 @@
           </div>
           <form id="simTermForm" class="sim-input-row">
             <span class="terminal-prompt">${esc(CWD)} %</span>
-            <input type="text" id="simTermInput" class="terminal-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type command (e.g. ls -la)..." />
+            <input type="text" id="simTermInput" class="terminal-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type command here..." />
             <button class="btn btn-xs btn-primary" type="submit">Run</button>
           </form>
         </div>
@@ -495,9 +583,13 @@
       const outEl = $("simOutput");
       if (outEl) outEl.scrollTop = outEl.scrollHeight;
 
-      $("btnTermHint")?.addEventListener("click", () => {
-        const hb = $("termHintBox");
-        if (hb) hb.style.display = hb.style.display === "none" ? "block" : "none";
+      $("btnTermPattern")?.addEventListener("click", () => {
+        const b = $("termPatternBox");
+        if (b) b.style.display = b.style.display === "none" ? "block" : "none";
+      });
+      $("btnTermAnswer")?.addEventListener("click", () => {
+        const b = $("termAnswerBox");
+        if (b) b.style.display = b.style.display === "none" ? "block" : "none";
       });
       $("simTermForm")?.addEventListener("submit", (e) => {
         e.preventDefault();
@@ -514,21 +606,23 @@
         inp.focus();
       });
     } else {
-      const rep = PYTHON_REPS[PY_IDX % PYTHON_REPS.length];
+      const rep = PYTHON_REPS[PY_IDX];
       const done = Boolean(PROG.pyDone[rep.id]);
       box.innerHTML = `
-        ${headerHtml}
+        ${navHtml}
         <div class="drill-card">
           <div class="row-between" style="flex-wrap:wrap;">
             <div class="row" style="gap:6px;">
-              <span class="badge badge-accent">${esc(rep.topic)}</span>
+              <span class="badge badge-accent">${esc(rep.level)} · ${esc(rep.topic)}</span>
               ${done ? `<span class="badge badge-good">✓ Done</span>` : ""}
             </div>
-            <span class="badge mono">Python Rep ${PY_IDX + 1} / ${PYTHON_REPS.length}</span>
+            <span class="badge mono">${PY_IDX + 1} / ${PYTHON_REPS.length}</span>
           </div>
 
+          <div class="teach-callout"><strong>Quick Teach:</strong> ${esc(rep.teach)}</div>
+
           <div class="code-box" style="margin-top:10px;">
-            <div class="code-head"><span>Given Python Context</span></div>
+            <div class="code-head"><span>Starting Code</span></div>
             <pre><code>${esc(rep.context)}</code></pre>
           </div>
 
@@ -537,18 +631,22 @@
           <form id="pyRepForm">
             <div class="terminal-input-wrap">
               <span class="terminal-prompt">&gt;&gt;&gt;</span>
-              <input type="text" id="pyRepInput" class="terminal-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the Python line..." />
+              <input type="text" id="pyRepInput" class="terminal-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the 1 line of Python..." />
             </div>
             <div class="sym-bar" id="pySymBar" style="margin-top:8px;">
-              ${["(", ")", "[", "]", "{", "}", ":", '"', "=", "_", "f\"\"", "=="].map((sym) =>
+              ${["(", ")", "[", "]", "{", "}", ":", '"', "=", "_", 'f""', "=="].map((sym) =>
                 `<button class="sym-key" type="button" data-ins="${esc(sym)}">${esc(sym)}</button>`
               ).join("")}
             </div>
-            <div class="row" style="margin-top:10px;gap:8px;">
+            <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
               <button class="btn btn-primary btn-sm" type="submit">Check Line</button>
-              <button class="btn btn-sm" id="btnPyHint" type="button">Show Answer</button>
+              <button class="btn btn-sm" id="btnPyPattern" type="button">Pattern Hint</button>
+              <button class="btn btn-sm" id="btnPyAnswer" type="button">Show Answer</button>
             </div>
           </form>
+          <div id="pyPatternBox" style="display:none;margin-top:8px;font-size:0.82rem;color:var(--muted);">
+            Fill in the blanks: <code class="mono">${esc(rep.pattern)}</code>
+          </div>
           <div id="pyRepFeedback"></div>
         </div>`;
 
@@ -563,16 +661,21 @@
         }
         $("pyRepFeedback").innerHTML = `
           <div class="drill-feedback ${ok ? "ok" : "bad"}">
-            <strong>${ok ? "✓ Clean Python!" : "✗ Not quite — check quotes, colons, or parens"}</strong>
-            ${!ok ? `<div style="margin-top:4px;">Expected: <code class="mono">${esc(rep.hint)}</code></div>` : ""}
+            <strong>${ok ? "✓ Nailed it!" : "✗ Close — check quotes, colons (:), or parentheses"}</strong>
+            ${!ok ? `<div style="margin-top:4px;">Pattern: <code class="mono">${esc(rep.pattern)}</code></div>` : ""}
             <div style="margin-top:6px;">${esc(rep.explain)}</div>
           </div>`;
       });
 
-      $("btnPyHint")?.addEventListener("click", () => {
+      $("btnPyPattern")?.addEventListener("click", () => {
+        const b = $("pyPatternBox");
+        if (b) b.style.display = b.style.display === "none" ? "block" : "none";
+      });
+
+      $("btnPyAnswer")?.addEventListener("click", () => {
         $("pyRepFeedback").innerHTML = `
           <div class="drill-feedback">
-            <strong>Answer:</strong> <code class="mono">${esc(rep.hint)}</code>
+            <strong>Exact Line:</strong> <code class="mono">${esc(rep.hint)}</code>
             <div style="margin-top:6px;">${esc(rep.explain)}</div>
           </div>`;
       });
@@ -588,9 +691,20 @@
 
     $("btnModeTerminal")?.addEventListener("click", () => { MODE = "terminal"; renderReps(); });
     $("btnModePython")?.addEventListener("click", () => { MODE = "python"; renderReps(); });
+    $("btnPrevRep")?.addEventListener("click", () => {
+      if (MODE === "terminal") TERM_IDX = (TERM_IDX - 1 + TERM_REPS.length) % TERM_REPS.length;
+      else PY_IDX = (PY_IDX - 1 + PYTHON_REPS.length) % PYTHON_REPS.length;
+      renderReps();
+    });
     $("btnNextRep")?.addEventListener("click", () => {
       if (MODE === "terminal") TERM_IDX = (TERM_IDX + 1) % TERM_REPS.length;
       else PY_IDX = (PY_IDX + 1) % PYTHON_REPS.length;
+      renderReps();
+    });
+    $("repJumpSelect")?.addEventListener("change", (e) => {
+      const idx = Number(e.target.value);
+      if (MODE === "terminal") TERM_IDX = idx;
+      else PY_IDX = idx;
       renderReps();
     });
   }
