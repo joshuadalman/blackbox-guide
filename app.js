@@ -97,10 +97,10 @@
   function getDayChapters(iso) {
     return DATA.lessons.filter((l) => STATE.studied[l.id] && STATE.studiedDates?.[l.id] === iso);
   }
-  // Crisp inline SVG micro-icons (match Built to Last retro outdoor/field aesthetic)
-  const IC_GOAL = `<svg class="cal-ic cal-ic-goal" viewBox="0 0 16 16" aria-label="Daily Goal Hit"><path fill="currentColor" d="M8 1l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 11.7 3.8 14l.8-4.7L1.2 6l4.7-.7z"/></svg>`;
-  const IC_CHAPTER = `<svg class="cal-ic cal-ic-chap" viewBox="0 0 16 16" aria-label="Chapter Completed"><path fill="currentColor" d="M2 3h5a2 2 0 0 1 1 .3A2 2 0 0 1 9 3h5v10H9a1 1 0 0 0-1 .6A1 1 0 0 0 7 13H2V3zm1.5 1.5v7H7v-7H3.5zm5.5 0v7h3.5v-7H9z"/></svg>`;
-  const IC_REPS = `<svg class="cal-ic cal-ic-reps" viewBox="0 0 16 16" aria-label="Reps Logged"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 5l3.5 3L3 11m5 0h5"/></svg>`;
+  // Crisp 8-bit pixel SVG micro-icons (Microchip = Daily Goal, Floppy Disk = Chapter, Terminal >_ = Reps)
+  const IC_GOAL = `<svg class="cal-ic cal-ic-goal" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-label="Daily Goal Hit"><path fill="currentColor" fill-rule="evenodd" d="M5 1h2v2H5V1zm4 0h2v2H9V1zM5 13h2v2H5v-2zm4 0h2v2H9v-2zM1 5h2v2H1V5zm0 4h2v2H1V9zm12-4h2v2h-2V5zm0 4h2v2h-2V9zM3 3h10v10H3V3zm2 2v6h6V5H5zm2 2h2v2H7V7z"/></svg>`;
+  const IC_CHAPTER = `<svg class="cal-ic cal-ic-chap" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-label="Chapter Completed"><path fill="currentColor" fill-rule="evenodd" d="M2 2h10l2 2v10H2V2zm3 1v4h5V3H5zm3 1h1v2H8V4zM4 9v4h8V9H4z"/></svg>`;
+  const IC_REPS = `<svg class="cal-ic cal-ic-reps" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-label="Reps Logged"><path fill="currentColor" d="M2 3h2v2H2V3zm2 2h2v2H4V5zm2 2h2v2H6V7zM4 9h2v2H4V9zm-2 2h2v2H2v-2zm7 0h5v2H9v-2z"/></svg>`;
   function addDailyPoints(pts, reason, auto = false, overrideIso = null) {
     const n = Math.max(1, Math.round(Number(pts || 1)));
     const iso = overrideIso || (auto ? todayISO() : SELECTED_ISO);

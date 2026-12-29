@@ -157,7 +157,7 @@ body {
   display: inline-flex; align-items: center; justify-content: center; gap: 3px;
   min-height: 14px; margin-top: 2px;
 }
-.cal-ic { width: 12px; height: 12px; display: inline-block; vertical-align: middle; }
+.cal-ic { width: 13px; height: 13px; display: inline-block; vertical-align: middle; }
 .cal-ic-goal { color: var(--accent); }
 .cal-ic-chap { color: var(--primary); }
 .cal-ic-reps { color: var(--good); }
