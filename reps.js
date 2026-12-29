@@ -72,21 +72,41 @@
     {
       id: "tr-3",
       level: "Basic",
-      title: "Move Into a Folder (cd)",
-      teach: "cd stands for 'Change Directory'. Example: cd Notes moves into Notes; cd .. moves back up one folder.",
-      goal: "Change directory into the Labs folder.",
+      title: "Go Forward Into a Folder (cd)",
+      teach: "cd means 'Change Directory' — always put a SPACE after cd. Example: cd Labs walks forward into the Labs folder.",
+      goal: "Move forward into the Labs folder.",
       pattern: "cd ____",
       hint: "cd Labs",
       check: (cmd, cwd) => cwd === "~/Blackbox/Labs" || /^cd\s+(~\/Blackbox\/)?Labs\/?$/.test(cmd)
     },
     {
+      id: "tr-3b",
+      level: "Basic",
+      title: "Go Back Up 1 Folder (cd ..)",
+      teach: "Two dots (..) means 'the parent folder above me'. Put a SPACE between cd and .. to walk 1 folder backwards (NOT Home — Home is cd ~).",
+      goal: "Move backwards up 1 folder using cd ..",
+      pattern: "cd __",
+      hint: "cd ..",
+      check: (cmd) => /^cd\s+\.\.\/?$/.test(cmd)
+    },
+    {
+      id: "tr-3c",
+      level: "Basic",
+      title: "Read a File on Screen (cat)",
+      teach: "cat prints the text inside a file right onto your terminal screen (like opening a .txt note so you can read it). Format: cat <path/to/file>.",
+      goal: "Read the text inside Notes/ports.txt using cat.",
+      pattern: "cat Notes/_____.txt",
+      hint: "cat Notes/ports.txt",
+      check: (cmd) => /^cat\s+(~\/Blackbox\/)?(Notes\/)?ports\.txt$/.test(cmd)
+    },
+    {
       id: "tr-4",
       level: "Basic",
       title: "Read End of a Log (tail)",
-      teach: "tail prints the last lines of a file. Use -n 3 to see just the last 3 lines (great for checking fresh log entries).",
-      goal: "Display the last 3 lines of access.log.",
-      pattern: "tail -n _ access.log",
-      hint: "tail -n 3 access.log",
+      teach: "When a file is long, tail prints just the bottom lines. -n 3 means 'show the last 3 lines'.",
+      goal: "Display the last 3 lines of Labs/access.log (or access.log if you're inside Labs).",
+      pattern: "tail -n 3 Labs/access.log",
+      hint: "tail -n 3 Labs/access.log",
       check: (cmd) => /^tail\s+(-n\s*3|-3)\s+.*access\.log$/.test(cmd)
     },
     {
@@ -359,6 +379,7 @@
   }
 
   let MODE = "terminal";
+  let PREV_CWD = "~/Blackbox";
   let CWD = "~/Blackbox";
   let TERM_IDX = 0;
   let PY_IDX = 0;
@@ -432,10 +453,23 @@
           out = list.join("   ") || "(empty)";
         }
       }
+    } else if (bin === "cd..") {
+      out = "zsh: command not found: cd..\n(Tip: put a SPACE between cd and the two dots -> cd ..)";
     } else if (bin === "cd") {
-      const next = resolvePath(parts[1] || "~");
-      if (FS[next] && FS[next].type === "dir") CWD = next;
-      else out = `cd: no such file or directory: ${parts[1] || ""}`;
+      if (parts[1] === "-") {
+        const tmp = CWD;
+        CWD = PREV_CWD;
+        PREV_CWD = tmp;
+        out = CWD.replace("~", "/Users/jdalman");
+      } else {
+        const next = resolvePath(parts[1] || "~");
+        if (FS[next] && FS[next].type === "dir") {
+          PREV_CWD = CWD;
+          CWD = next;
+        } else {
+          out = `cd: no such file or directory: ${parts[1] || ""}`;
+        }
+      }
     } else if (bin === "cat") {
       const node = FS[resolvePath(parts[1] || "")];
       out = node?.type === "file" ? node.content : `cat: ${parts[1] || ""}: No such file`;
@@ -575,7 +609,7 @@
         </div>
 
         <div class="sym-bar" id="termSymBar" aria-label="Quick terminal symbols">
-          ${["~", "/", "-", "|", '"', "?", "127.0.0.1:8888", "access.log"].map((sym) =>
+          ${["..", "~", "/", "-", "|", '"', "?", "Labs/access.log"].map((sym) =>
             `<button class="sym-key" type="button" data-ins="${esc(sym)}">${esc(sym)}</button>`
           ).join("")}
         </div>`;

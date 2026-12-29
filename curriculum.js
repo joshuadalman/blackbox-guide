@@ -18,27 +18,55 @@ window.BLACKBOX_DATA = {
       track: "terminal",
       level: "Basic",
       step: 1,
-      title: "Terminal Basics: Where Am I & Moving Around",
-      summary: "The 5 commands you use every single minute in macOS/Linux Terminal.",
+      title: "Moving Around Folders (pwd, ls, cd, cd .., cd ~)",
+      summary: "Think of Terminal like Mac Finder without a mouse — these 5 commands let you see where you are and walk between folders.",
       points: [
-        "pwd = Print Working Directory (tells you the exact folder you are standing in right now).",
-        "ls lists files in your folder. ls -la lists ALL files (including hidden dot-files) with permissions and sizes.",
-        "cd <folder> moves into a folder. cd .. moves up one folder. cd ~ jumps back to your home folder.",
-        "cat <file> prints a small file. tail -n 10 <file> prints the last 10 lines (and tail -f watches a live log file update in real time)."
+        "pwd (Where am I?): Prints the exact folder path you are standing in right now (example: /Users/jdalman/Blackbox).",
+        "ls (Look inside this folder): Lists the files and folders right in front of you. Add -la (ls -la) to see extra details + hidden files starting with a dot.",
+        "cd Labs (Go INTO a folder): Always put a space after cd. Moves forward into the folder named Labs.",
+        "cd .. (Go BACK UP 1 folder): Notice the space + two dots! Moves you one level back up (e.g., from ~/Blackbox/Labs back to ~/Blackbox).",
+        "cd ~ (Jump HOME) & cd - (Jump BACK to last folder): The ~ wave always takes you straight to your Home folder (/Users/jdalman). cd - flips back to whichever folder you were just in."
       ],
-      codeLabel: "Daily Terminal Navigation",
-      code: `pwd                          # /Users/jdalman
-cd ~/Blackbox/Labs           # jump to your Labs folder
-ls -la                       # list everything including hidden files
-tail -n 10 access.log        # read the last 10 lines of a log`,
+      codeLabel: "Plain-English Folder Navigation (With Spaces!)",
+      code: `pwd                  # Where am I? -> /Users/jdalman/Blackbox
+ls                   # What's inside this folder?
+cd Labs              # Walk FORWARD into Labs
+cd ..                # Walk BACK UP 1 folder (back to Blackbox)
+cd ~                 # Jump all the way to Home (/Users/jdalman)
+cd -                 # Flip back to the previous folder you were just in`,
       tryCmd: "pwd && ls -la ~/Blackbox"
+    },
+    {
+      id: "term-files",
+      track: "terminal",
+      level: "Basic",
+      step: 2,
+      title: "Reading, Making & Managing Files (cat, head, tail, mkdir, touch, clear)",
+      summary: "How to read a file on screen, create folders/files, and clean up a messy terminal — in plain English.",
+      points: [
+        "cat file.txt (Read a file): Prints the entire text inside a file straight onto your screen — like opening a .txt note so you can read it. (The weird name 'cat' just comes from an old 1970s word 'concatenate'.)",
+        "head -n 5 file.txt & tail -n 5 file.txt: When a file is huge, head prints just the TOP 5 lines and tail prints just the BOTTOM 5 lines. tail -f watches a live log file as new lines appear.",
+        "mkdir myfolder (Make Folder): Same as Right-Click → New Folder in Finder.",
+        "touch notes.txt (Make Empty File): Creates a brand-new blank file (or updates its timestamp).",
+        "cp old new (Copy) · mv old new (Move or Rename) · rm file (Delete — careful, no Trash bin!).",
+        "clear (Wipe screen): Clears old clutter off your terminal window so you have a fresh screen."
+      ],
+      codeLabel: "Reading & Managing Files (Finder Equivalents)",
+      code: `cat ~/Blackbox/Notes/ports.txt    # Print the text inside ports.txt on screen
+head -n 5 access.log              # Read just the FIRST 5 lines
+tail -n 5 access.log              # Read just the LAST 5 lines
+mkdir test_folder                 # Create a new folder
+touch scratch.txt                 # Create a blank file
+mv scratch.txt renamed.txt        # Rename (or move) a file
+clear                             # Clear cluttered text off your screen`,
+      tryCmd: "cat ~/Blackbox/Labs/access.log"
     },
     {
       id: "term-curl-nmap",
       track: "terminal",
       level: "Core",
-      step: 2,
-      title: "curl, grep & nmap: Seeing What the Browser Hides",
+      step: 3,
+      title: "Searching & Web Probing (grep, pipe |, curl, nmap)",
       summary: "Search files fast with grep, fetch raw HTTP with curl, and check local ports with nmap.",
       points: [
         "grep '404' access.log filters a file to only lines matching '404'. Add -E to match multiple words: grep -E '401|403|500' access.log.",
@@ -61,7 +89,7 @@ nmap -sV -p 8888 127.0.0.1`,
       id: "term-wireshark-logs",
       track: "terminal",
       level: "Applied",
-      step: 3,
+      step: 4,
       title: "Packet Capture (tcpdump / Wireshark) & Live Log Triage",
       summary: "Capture raw traffic on your Mac loopback interface and inspect real evidence.",
       points: [
@@ -636,10 +664,14 @@ Unit B: Rolling Code (cryptographic counter advances each press)`,
   // ==================== CLEAN ORGANIZED CHEAT SHEETS ====================
   reference: [
     // Terminal
-    { cat: "terminal", key: "pwd / ls -la / cd ..", title: "Navigate Folders", desc: "pwd = current path · ls -la = list all files incl. hidden · cd .. = go up 1 folder.", tip: "cd ~ always brings you straight back to /Users/jdalman." },
-    { cat: "terminal", key: "cat / head -n 10 / tail -f", title: "Read & Watch Files", desc: "cat prints whole file · head prints top lines · tail -f follows a live log.", tip: "Press Ctrl+C to stop tail -f." },
-    { cat: "terminal", key: 'grep -E "401|403|500" access.log', title: "Search Logs & Files", desc: "Filters lines matching one or multiple patterns (-i ignores case).", tip: "Pipe any command into grep: lsof -i | grep LISTEN" },
-    { cat: "terminal", key: 'curl -i "http://127.0.0.1:8888/echo?test=1"', title: "Raw HTTP Request", desc: "Prints status code, response headers, and body. Always quote URLs with '?' in zsh!", tip: "Add -X POST -H 'Content-Type: application/json' -d '{...}' for POST calls." },
+    { cat: "terminal", key: "pwd", title: "Where Am I?", desc: "Prints the exact folder path you are currently standing in.", tip: "Finder equivalent: looking at the folder name at the top of the window." },
+    { cat: "terminal", key: "ls  /  ls -la", title: "Look Inside Folder", desc: "ls lists files in front of you. ls -la shows details + hidden dot-files.", tip: "Always run ls after cd so you can see what files are in the folder." },
+    { cat: "terminal", key: "cd <folder>  ·  cd ..  ·  cd ~  ·  cd -", title: "Move Forward / Back / Home", desc: "cd Labs = go INTO Labs · cd .. = go BACK UP 1 folder (space required!) · cd ~ = jump Home · cd - = previous folder.", tip: "Most common mistake: forgetting the space in 'cd ..' (typing 'cd..' gives an error)." },
+    { cat: "terminal", key: "cat <file>", title: "Read a File on Screen", desc: "Prints all the text inside a file directly into Terminal so you can read it.", tip: "Finder equivalent: opening a .txt note to read it. Short for 'concatenate'." },
+    { cat: "terminal", key: "head -n 5  ·  tail -n 5  ·  tail -f", title: "Read Top / Bottom / Live Log", desc: "head = first 5 lines · tail = last 5 lines · tail -f = watch a log live.", tip: "Press Ctrl+C to stop watching tail -f." },
+    { cat: "terminal", key: "mkdir  ·  touch  ·  cp  ·  mv  ·  rm  ·  clear", title: "Create, Copy, Rename, Delete", desc: "mkdir = new folder · touch = blank file · cp = copy · mv = move/rename · rm = delete (no Trash!) · clear = wipe screen.", tip: "On Mac, type 'open .' to open your current Terminal folder in Mac Finder!" },
+    { cat: "terminal", key: 'grep -E "401|403|500" access.log', title: "Search Inside a File", desc: "Prints only lines matching your search word(s). Use | for OR with -E.", tip: "Pipe any command into grep: lsof -i | grep LISTEN" },
+    { cat: "terminal", key: 'curl -i "http://127.0.0.1:8888/echo?test=1"', title: "Fetch Raw Web Response", desc: "Prints HTTP status, response headers, and body. Always quote URLs with '?' in zsh!", tip: "Add -X POST -H 'Content-Type: application/json' -d '{...}' for POST calls." },
     { cat: "terminal", key: "nmap -sV -p 80,443,8888 127.0.0.1", title: "Port & Service Scan", desc: "Checks specific ports and grabs exact service/version banners.", tip: "Only scan 127.0.0.1 or authorized in-scope targets." },
     { cat: "terminal", key: "lsof -nP -iTCP -sTCP:LISTEN", title: "Mac Open Listening Ports", desc: "Shows every app currently listening on TCP on your Mac.", tip: "Blue Team check: make sure local apps bind 127.0.0.1, not *." },
     { cat: "terminal", key: "sudo tcpdump -i lo0 -w out.pcap port 8888", title: "Capture Local Packets", desc: "Saves localhost traffic on port 8888 into a .pcap file for Wireshark.", tip: "Press Ctrl+C to stop, then open -a Wireshark out.pcap." },
