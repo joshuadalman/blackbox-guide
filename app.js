@@ -22,7 +22,7 @@
   }
 
   let STATE = loadState();
-  let ACTIVE_STUDY_TRACK = "all";
+  let ACTIVE_PHASE = "phase1";
   let ACTIVE_DRILL_TRACK = "all";
   let ACTIVE_REF_CAT = "all";
   let DRILL_QUEUE = [];
@@ -111,77 +111,124 @@
     });
   }
 
-  // ==================== STUDY TAB (GROUPED BASIC -> CORE -> APPLIED) ====================
+  // ==================== LEARN TAB (4-PHASE ROADMAP + CHUNKED CHAPTERS + INSTANT CHECKS) ====================
   function renderStudy() {
+    const grid = $("phaseGrid");
     const box = $("studyList");
-    const tracksToShow = ACTIVE_STUDY_TRACK === "all"
-      ? (DATA.trackOrder || Object.keys(DATA.tracks))
-      : [ACTIVE_STUDY_TRACK];
+    const phases = DATA.phases || [];
 
-    const renderLessonCard = (l) => {
+    if (grid) {
+      grid.innerHTML = phases.map((ph) => {
+        const list = DATA.lessons.filter((l) => l.phase === ph.id);
+        const done = list.filter((l) => STATE.studied[l.id]).length;
+        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+        const active = ACTIVE_PHASE === ph.id;
+        return `
+          <button class="phase-card ${active ? "active" : ""}" type="button" data-phase="${esc(ph.id)}">
+            <div class="row-between" style="width:100%;">
+              <span class="phase-num mono">${esc(ph.num)}</span>
+              <span class="badge ${done === list.length && list.length ? "badge-good" : ""} mono">${done}/${list.length}</span>
+            </div>
+            <div class="phase-title">${esc(ph.title)}</div>
+            <div class="phase-desc">${esc(ph.desc)}</div>
+            <div class="phase-bar"><div class="phase-bar-fill" style="width:${pct}%;"></div></div>
+          </button>`;
+      }).join("");
+    }
+
+    const activeMeta = phases.find((p) => p.id === ACTIVE_PHASE) || phases[0];
+    const lessons = DATA.lessons
+      .filter((l) => l.phase === ACTIVE_PHASE)
+      .sort((a, b) => Number(a.step || 0) - Number(b.step || 0));
+
+    const cardsHtml = lessons.map((l) => {
       const done = Boolean(STATE.studied[l.id]);
       const note = STATE.notes[l.id] || "";
       const lvlCls = l.level === "Basic" ? "badge-good" : (l.level === "Core" ? "badge-accent" : "");
+      const chkHtml = l.check ? `
+        <div class="chapter-check" data-check-lesson="${esc(l.id)}">
+          <div class="chapter-check-title">Quick Check · Did It Stick?</div>
+          <div class="chapter-check-q">${esc(l.check.q)}</div>
+          <div class="chapter-check-opts">
+            ${l.check.opts.map((opt, idx) => `
+              <button class="drill-opt" type="button" data-chk-opt="${idx}" data-chk-id="${esc(l.id)}">${esc(opt)}</button>
+            `).join("")}
+          </div>
+          <div class="chapter-check-fb" id="chkFb-${esc(l.id)}"></div>
+        </div>` : "";
+      const linksHtml = (l.links && l.links.length) ? `
+        <div class="deep-links">
+          <span class="deep-links-lbl">Free Deep-Dive:</span>
+          ${l.links.map((lk) => `
+            <a class="deep-link-pill" href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer">${esc(lk.label)} ↗</a>
+          `).join("")}
+        </div>` : "";
+
       return `
         <article class="lesson-card ${done ? "is-done" : ""}" data-lesson="${esc(l.id)}">
           <div class="lesson-summary" data-toggle-lesson="${esc(l.id)}">
             <div>
               <div class="lesson-meta" style="margin-top:0;margin-bottom:4px;">
-                <span class="badge ${lvlCls} mono">Step ${esc(l.step || 1)} · ${esc(l.level || "Basic")}</span>
+                <span class="badge ${lvlCls} mono">Chapter ${esc(l.step || 1)} · ${esc(l.level || "Basic")}</span>
                 ${done ? `<span class="badge badge-good">✓ Studied</span>` : ""}
               </div>
               <div class="lesson-title">${esc(l.title)}</div>
-              <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">${esc(l.summary)}</div>
+              <div class="lesson-plain-preview">${esc(l.plain || l.summary || "")}</div>
             </div>
             <span class="mono" style="color:var(--muted);font-weight:800;">▾</span>
           </div>
           <div class="lesson-body">
-            <ul class="lesson-points">
-              ${l.points.map((p) => `<li>${esc(p)}</li>`).join("")}
-            </ul>
-            <div class="code-box">
-              <div class="code-head">
-                <span>${esc(l.codeLabel)}</span>
-                <button class="btn btn-xs copy-btn" data-copy="${esc(l.code)}" type="button">Copy</button>
-              </div>
-              <pre><code>${esc(l.code)}</code></pre>
+            <div class="chapter-block">
+              <div class="chapter-kicker">1 · In Plain English</div>
+              <p class="chapter-plain">${esc(l.plain || l.summary || "")}</p>
             </div>
-            <div class="code-box">
-              <div class="code-head">
-                <span>Try Live in Your Terminal</span>
-                <button class="btn btn-xs copy-btn" data-copy="${esc(l.tryCmd)}" type="button">Copy</button>
-              </div>
-              <pre><code>${esc(l.tryCmd)}</code></pre>
+            <div class="chapter-block">
+              <div class="chapter-kicker">2 · Key Takeaways</div>
+              <ul class="lesson-points">
+                ${l.points.map((p) => `<li>${esc(p)}</li>`).join("")}
+              </ul>
             </div>
-            <div class="row-between" style="margin-top:12px;flex-wrap:wrap;">
+            <div class="chapter-block">
+              <div class="chapter-kicker">3 · Real Example</div>
+              <div class="code-box">
+                <div class="code-head">
+                  <span>${esc(l.codeLabel)}</span>
+                  <button class="btn btn-xs copy-btn" data-copy="${esc(l.code)}" type="button">Copy</button>
+                </div>
+                <pre><code>${esc(l.code)}</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-head">
+                  <span>Try Live on Your Mac</span>
+                  <button class="btn btn-xs copy-btn" data-copy="${esc(l.tryCmd)}" type="button">Copy</button>
+                </div>
+                <pre><code>${esc(l.tryCmd)}</code></pre>
+              </div>
+            </div>
+            ${chkHtml}
+            ${linksHtml}
+            <div class="row-between" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);flex-wrap:wrap;">
               <label class="lab-check-lbl">
                 <input type="checkbox" data-mark-studied="${esc(l.id)}" ${done ? "checked" : ""} />
-                <span>Mark topic studied</span>
+                <span>Mark chapter studied</span>
               </label>
-              <span style="font-size:0.74rem;color:var(--muted);">Notes save automatically</span>
+              <span style="font-size:0.74rem;color:var(--muted);">Your notes save automatically</span>
             </div>
-            <textarea class="lesson-note-box" data-lesson-note="${esc(l.id)}" placeholder="Write what clicked, commands you tested, or questions to revisit...">${esc(note)}</textarea>
+            <textarea class="lesson-note-box" data-lesson-note="${esc(l.id)}" placeholder="Write what clicked, commands you ran, or questions to revisit...">${esc(note)}</textarea>
           </div>
         </article>`;
-    };
-
-    box.innerHTML = tracksToShow.map((trackKey) => {
-      const lessons = DATA.lessons
-        .filter((l) => l.track === trackKey)
-        .sort((a, b) => Number(a.step || 0) - Number(b.step || 0));
-      if (!lessons.length) return "";
-      const doneCnt = lessons.filter((l) => STATE.studied[l.id]).length;
-      return `
-        <div class="track-section">
-          <div class="track-section-head">
-            <span class="track-section-title">${esc(DATA.tracks[trackKey] || trackKey)}</span>
-            <span class="badge mono">${doneCnt} / ${lessons.length} studied</span>
-          </div>
-          <div class="stack" style="gap:8px;">
-            ${lessons.map(renderLessonCard).join("")}
-          </div>
-        </div>`;
     }).join("");
+
+    box.innerHTML = `
+      <div class="track-section">
+        <div class="track-section-head">
+          <span class="track-section-title">${esc(activeMeta ? `${activeMeta.num} · ${activeMeta.title}` : "Chapters")}</span>
+          <span style="font-size:0.76rem;color:var(--muted);">Read in order: Chapter 1 → ${lessons.length}</span>
+        </div>
+        <div class="stack" style="gap:10px;">
+          ${cardsHtml}
+        </div>
+      </div>`;
   }
 
   // ==================== DRILLS TAB ====================
@@ -444,18 +491,37 @@
       buildDrillQueue(true);
     });
 
-    // Study filters & accordion delegation
-    $("studyTrackFilters")?.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-track]");
+    // 4-Phase Roadmap selector
+    $("phaseGrid")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-phase]");
       if (!btn) return;
-      ACTIVE_STUDY_TRACK = btn.dataset.track;
-      $("studyTrackFilters").querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      ACTIVE_PHASE = btn.dataset.phase;
       renderStudy();
     });
 
     $("studyList")?.addEventListener("click", (e) => {
       const copyBtn = e.target.closest(".copy-btn");
       if (copyBtn) { copyText(copyBtn.dataset.copy || ""); return; }
+      const chkBtn = e.target.closest("[data-chk-opt]");
+      if (chkBtn) {
+        const lid = chkBtn.dataset.chkId;
+        const chosen = Number(chkBtn.dataset.chkOpt);
+        const lesson = DATA.lessons.find((x) => x.id === lid);
+        if (!lesson || !lesson.check) return;
+        const wrap = chkBtn.closest(".chapter-check");
+        const ok = chosen === lesson.check.ans;
+        wrap.querySelectorAll("[data-chk-opt]").forEach((b) => {
+          const i = Number(b.dataset.chkOpt);
+          b.disabled = true;
+          if (i === lesson.check.ans) b.classList.add("correct");
+          else if (i === chosen && !ok) b.classList.add("wrong");
+        });
+        const fb = $(`chkFb-${lid}`);
+        if (fb) {
+          fb.innerHTML = `<div class="drill-feedback ${ok ? "ok" : "bad"}"><strong>${ok ? "✓ Locked in!" : "✗ Review this takeaway:"}</strong> ${esc(lesson.check.why)}</div>`;
+        }
+        return;
+      }
       const head = e.target.closest("[data-toggle-lesson]");
       if (head) {
         const card = head.closest(".lesson-card");
@@ -468,7 +534,14 @@
       if (!chk) return;
       STATE.studied[chk.dataset.markStudied] = chk.checked;
       saveState();
-      chk.closest(".lesson-card")?.classList.toggle("is-done", chk.checked);
+      const card = chk.closest(".lesson-card");
+      card?.classList.toggle("is-done", chk.checked);
+      // Update Phase progress pill cleanly without closing the open chapter
+      const openIds = new Set([...document.querySelectorAll(".lesson-card.open")].map((c) => c.dataset.lesson));
+      renderStudy();
+      openIds.forEach((id) => {
+        document.querySelector(`.lesson-card[data-lesson="${id}"]`)?.classList.add("open");
+      });
     });
 
     $("studyList")?.addEventListener("input", (e) => {

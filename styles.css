@@ -269,6 +269,65 @@ body {
 .ref-desc { font-size: 0.82rem; color: var(--ink); }
 .ref-tip { font-size: 0.76rem; color: var(--muted); }
 
+/* 4-Phase Mastery Roadmap (Hick's Law + Progressive Disclosure) */
+.phase-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin-bottom: 16px;
+}
+.phase-card {
+  text-align: left; cursor: pointer; font: inherit; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.phase-card:hover { border-color: var(--primary); }
+.phase-card.active {
+  border: 2px solid var(--primary);
+  background: var(--primary-soft);
+}
+.phase-num { font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--primary); }
+.phase-title { font-size: 0.96rem; font-weight: 800; line-height: 1.25; }
+.phase-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.38; }
+.phase-bar { width: 100%; height: 5px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin-top: 6px; }
+.phase-bar-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s ease; }
+
+/* Calm Textbook Reading Rhythm (Miller's Law Chunking + Optimal Line Length) */
+.lesson-plain-preview { font-size: 0.8rem; color: var(--muted); margin-top: 3px; max-width: 68ch; line-height: 1.45; }
+.chapter-block { margin-bottom: 14px; }
+.chapter-kicker {
+  font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--primary); margin-bottom: 5px;
+}
+.chapter-plain { margin: 0; font-size: 0.9rem; line-height: 1.58; max-width: 68ch; }
+.lesson-points { max-width: 68ch; line-height: 1.55; }
+.chapter-check {
+  margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+  background: var(--bg); border: 1px solid var(--border-strong);
+}
+.chapter-check-title {
+  font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--accent); margin-bottom: 4px;
+}
+.chapter-check-q { font-size: 0.88rem; font-weight: 800; margin-bottom: 8px; max-width: 68ch; }
+.chapter-check-opts { display: flex; flex-direction: column; gap: 6px; }
+.deep-links {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 12px;
+}
+.deep-links-lbl { font-size: 0.74rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.deep-link-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 0.78rem; font-weight: 700; text-decoration: none;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--primary);
+}
+.deep-link-pill:hover { border-color: var(--primary); background: var(--primary-soft); }
+
+@media (max-width: 640px) {
+  .phase-grid { grid-template-columns: 1fr; gap: 8px; }
+}
+
 /* Ordered Track Sections */
 .track-section { margin-bottom: 16px; }
 .track-section-head {

@@ -21,7 +21,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="app-icon.png?v=2" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" />
-  <link rel="stylesheet" href="styles.css?v=1.3" />
+  <link rel="stylesheet" href="styles.css?v=2.0" />
 </head>
 <body>
   <header class="topbar">
@@ -76,17 +76,9 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 1: LEARN (ORDERED BASIC -> APPLIED) ==================== -->
+    <!-- ==================== TAB 1: LEARN (4-PHASE MASTERY ROADMAP) ==================== -->
     <section class="tab-panel active" id="tab-study">
-      <div class="filter-bar" id="studyTrackFilters" role="group" aria-label="Filter by Track">
-        <button class="filter-btn active" data-track="all" type="button">All (In Order)</button>
-        <button class="filter-btn" data-track="terminal" type="button">1. Terminal</button>
-        <button class="filter-btn" data-track="networking" type="button">2. Networking</button>
-        <button class="filter-btn" data-track="python" type="button">3. Python</button>
-        <button class="filter-btn" data-track="webcode" type="button">4. HTML / JS / SQL</button>
-        <button class="filter-btn" data-track="secops" type="button">5. Offense &amp; Defense</button>
-        <button class="filter-btn" data-track="hardware" type="button">6. Hardware &amp; Physical</button>
-      </div>
+      <div class="phase-grid" id="phaseGrid" role="tablist" aria-label="4-Phase Mastery Roadmap"></div>
       <div class="lesson-list" id="studyList"></div>
     </section>
 
@@ -120,12 +112,10 @@
         <div class="filter-bar" id="drillTrackFilters" style="margin-bottom:14px;">
           <button class="filter-btn active" data-dtrack="all" type="button">All</button>
           <button class="filter-btn" data-dtrack="weak" type="button">Weak / Missed</button>
-          <button class="filter-btn" data-dtrack="terminal" type="button">Terminal</button>
-          <button class="filter-btn" data-dtrack="networking" type="button">Networking</button>
-          <button class="filter-btn" data-dtrack="python" type="button">Python</button>
-          <button class="filter-btn" data-dtrack="webcode" type="button">HTML / JS / SQL</button>
-          <button class="filter-btn" data-dtrack="secops" type="button">Offense &amp; Defense</button>
-          <button class="filter-btn" data-dtrack="hardware" type="button">Hardware &amp; Physical</button>
+          <button class="filter-btn" data-dtrack="phase1" type="button">Phase 1 · Foundations</button>
+          <button class="filter-btn" data-dtrack="phase2" type="button">Phase 2 · Code</button>
+          <button class="filter-btn" data-dtrack="phase3" type="button">Phase 3 · Security</button>
+          <button class="filter-btn" data-dtrack="phase4" type="button">Phase 4 · Hardware &amp; AI</button>
         </div>
 
         <div id="drillStage"></div>
@@ -145,13 +135,14 @@
           <input type="search" id="refSearchInput" class="search-input" placeholder="Search e.g. f-string, grep, fetch, SELECT, 443, http.request, WPA3..." autocomplete="off" />
           <div class="filter-bar" id="refCatFilters">
             <button class="filter-btn active" data-refcat="all" type="button">All</button>
+            <button class="filter-btn" data-refcat="filetypes" type="button">File Types</button>
             <button class="filter-btn" data-refcat="terminal" type="button">Terminal</button>
             <button class="filter-btn" data-refcat="python" type="button">Python</button>
             <button class="filter-btn" data-refcat="webcode" type="button">HTML / CSS / JS</button>
             <button class="filter-btn" data-refcat="sql" type="button">SQL</button>
             <button class="filter-btn" data-refcat="ports" type="button">Ports &amp; HTTP</button>
             <button class="filter-btn" data-refcat="wireshark" type="button">Wireshark</button>
-            <button class="filter-btn" data-refcat="hardware" type="button">Hardware &amp; RF</button>
+            <button class="filter-btn" data-refcat="hardware" type="button">Hardware &amp; Offline</button>
           </div>
         </div>
         <div id="refResults" class="stack" style="gap:10px;margin-top:12px;"></div>
@@ -195,7 +186,7 @@
         <div>
           <h2 class="card-title">Settings</h2>
           <div class="ver-line">
-            <span class="badge mono" id="ddVersionBadge">v1.5</span>
+            <span class="badge mono" id="ddVersionBadge">v2.0</span>
             <span class="ver-date">Updated Dec 29, 2026</span>
           </div>
         </div>
@@ -246,8 +237,8 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="curriculum.js?v=1.4"></script>
-  <script src="app.js?v=1.4"></script>
-  <script src="reps.js?v=1.4"></script>
+  <script src="curriculum.js?v=2.0"></script>
+  <script src="app.js?v=2.0"></script>
+  <script src="reps.js?v=2.0"></script>
 </body>
 </html>
