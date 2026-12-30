@@ -5,7 +5,7 @@ window.BLACKBOX_DATA = {
       id: "phase1",
       num: "Phase 1",
       title: "Foundations",
-      desc: "File types, real developer tools, and plain-English Terminal skills."
+      desc: "File types, real developer tools, Terminal skills & keyboard-first Vim/LazyVim workflow."
     },
     {
       id: "phase2",
@@ -177,6 +177,53 @@ lsof -nP -iTCP -sTCP:LISTEN`,
       },
       links: [
         { label: "curl Everything Free Book", url: "https://everything.curl.dev/" }
+      ]
+    },
+    {
+      id: "p1-keyboard-vim",
+      phase: "phase1",
+      level: "Core",
+      step: 5,
+      title: "Keyboard-Only Mastery: Shell Configs, Ghostty, Zed Vim Mode & LazyVim",
+      plain: "Staying inside the keyboard instead of constantly reaching for a mouse saves hand and wrist strain while making you faster on Mac and remote Linux servers. Follow this stress-free path: Terminal shortcuts → Zed Vim Mode (training wheels) → Neovim + LazyVim.",
+      points: [
+        "Stage 1 · Terminal Home Base (~/.zshrc & Ghostty): Keep hands on the keyboard with short aliases (ll, bb, prog, ports, buck), Ctrl+C to cancel stuck commands, source ~/.zshrc to reload, and Ghostty splits (Cmd+D side-by-side, Cmd+Shift+, to reload config).",
+        "Stage 2 · Zed + Vim Mode (Training Wheels): Start coding in Zed for instant syntax error highlights and autocomplete, then turn on Vim Mode in Settings so you learn Normal Mode (Esc) and Insert Mode (i) with zero risk.",
+        "Stage 3 · Vim's Verb + Target Language: Combine 1 action + 1 target in 2–3 taps without mouse highlighting — h/j/k/l (move), w/b (jump words), dd (delete line), yy + p (copy/paste line), u (undo), ci' (change inside quotes), :wq (save & quit), :q! (quit without saving).",
+        "Stage 4 · Graduate to Neovim + LazyVim: Once Normal/Insert modes feel automatic, LazyVim turns nvim into a full modern IDE right inside Ghostty (file tree, live error highlights, fuzzy finder, and a Space-key shortcut menu) — 100% mouse-free."
+      ],
+      codeLabel: "Your Keyboard-First Progression & Core Vim Keys",
+      code: `# 1. Terminal & Ghostty (Zero Mouse)
+Cmd + D              # Split Ghostty side-by-side (Cmd+W closes pane)
+Cmd + Shift + ,      # Reload ~/.config/ghostty/config live
+source ~/.zshrc      # Reload new aliases after nano ~/.zshrc
+Ctrl + C             # Cancel any stuck command instantly
+
+# 2. Core Vim Motions (Zed Vim Mode -> Neovim / LazyVim)
+i        # Enter Insert Mode (type normally)
+Esc      # Return to Normal Mode (navigation & edit commands)
+h j k l  # Left / Down / Up / Right (home row — no arrow keys needed)
+w / b    # Jump forward / backward one word
+dd       # Delete entire line     |  u = Undo
+yy / p   # Copy (yank) line / Paste below
+ci'      # Change Inside '...' (deletes inside quotes & enters Insert Mode!)
+:wq      # Save & quit            |  :q! = Quit WITHOUT saving`,
+      tryCmd: "bat --paging=never ~/.config/ghostty/config",
+      check: {
+        q: "Your cursor is on alias prog='cd ~/programs' in Vim (or Zed Vim Mode). What does typing ci' in Normal Mode do?",
+        opts: [
+          "Closes the terminal window immediately.",
+          "Deletes everything inside the single quotes and puts you in Insert Mode ready to type the replacement — zero mouse highlighting.",
+          "Copies the file to GitHub.",
+          "Switches to a light color theme."
+        ],
+        ans: 1,
+        why: "ci' stands for Change Inside single quotes (verb + target). That's how Vim lets you edit fast without ever touching a mouse!"
+      },
+      links: [
+        { label: "LazyVim Official Docs (lazyvim.org)", url: "https://www.lazyvim.org/" },
+        { label: "Neovim Documentation (neovim.io)", url: "https://neovim.io/doc/" },
+        { label: "Ghostty Terminal Docs (ghostty.org)", url: "https://ghostty.org/docs" }
       ]
     },
 
@@ -684,6 +731,38 @@ zsh: no matches found: http://127.0.0.1:8888/echo?test=1`,
       explain: "curl -i prints the HTTP status line and all response headers above the body."
     },
     {
+      id: "d-vim-1",
+      track: "phase1",
+      type: "mcq",
+      label: "Vim / Neovim Escape Hatch",
+      snippet: `You opened a file in nvim (or Zed Vim Mode), typed a few letters by mistake, and want to exit WITHOUT saving.`,
+      question: "Which exact key sequence safely exits without saving?",
+      options: [
+        "Press Ctrl+S then close Ghostty",
+        "Press Esc (to enter Normal Mode), type :q!, and press Enter",
+        "Type exit and press Enter",
+        "Press Backspace until the file is empty"
+      ],
+      answer: 1,
+      explain: "Esc leaves Insert Mode back to Normal Mode, and :q! forces quit without saving changes (:wq saves and quits)."
+    },
+    {
+      id: "d-vim-2",
+      track: "phase1",
+      type: "mcq",
+      label: "Keyboard-Only Vim Verb + Target",
+      snippet: `alias prog='cd ~/programs'`,
+      question: "In Normal Mode, what does typing ci' on this line do?",
+      options: [
+        "Comments out the line with a #.",
+        "Deletes cd ~/programs inside the single quotes and switches to Insert Mode ready to type.",
+        "Copies the entire file.",
+        "Saves the file and reloads ~/.zshrc."
+      ],
+      answer: 1,
+      explain: "ci' = Change Inside single quotes. Combining a verb (c/d/y) with a target (i', i\", w) eliminates mouse highlighting."
+    },
+    {
       id: "d-py-1",
       track: "phase2",
       type: "mcq",
@@ -872,6 +951,13 @@ print(data["role"])`,
     { cat: "terminal", key: 'grep -E "401|403|500" access.log', title: "Search Inside Files", desc: "Prints only lines matching your search word(s). Use | for OR with -E.", tip: "Pipe any command into grep: lsof -i | grep LISTEN" },
     { cat: "terminal", key: 'curl -i "http://127.0.0.1:8888/echo?test=1"', title: "Fetch Raw Web Response", desc: "Prints HTTP status, response headers, and body. Always quote URLs with '?' in zsh!", tip: "Add -X POST -H 'Content-Type: application/json' -d '{...}' for POST." },
     { cat: "terminal", key: "lsof -nP -iTCP -sTCP:LISTEN · shasum -a 256", title: "Open Ports & File Hashes", desc: "lsof shows programs listening on your Mac · shasum fingerprints any file to verify integrity.", tip: "Verify local personal apps bind 127.0.0.1, NOT *." },
+
+    // Vim, LazyVim & Ghostty (Keyboard-First Goal)
+    { cat: "vim", key: "i  ·  Esc  ·  :w  ·  :wq  ·  :q!", title: "Vim Modes & Save / Escape", desc: "i = Insert Mode (type) · Esc = Normal Mode (commands) · :w = save · :wq = save & quit · :q! = quit without saving.", tip: "Classic escape hatch: if typing acts weird, press Esc then :q! + Enter." },
+    { cat: "vim", key: "h j k l  ·  w / b  ·  0 / $  ·  gg / G", title: "Vim Mouse-Free Movement", desc: "h/j/k/l = left/down/up/right · w/b = next/prev word · 0/$ = line start/end · gg/G = top/bottom of file.", tip: "Practice these first inside Zed's Vim Mode while keeping full error highlights!" },
+    { cat: "vim", key: 'dd  ·  yy / p  ·  u  ·  ci" / ci\'', title: "Vim Verb + Target Edits", desc: "dd = delete line · yy/p = copy/paste line · u = undo · ci\" or ci' = replace everything inside quotes.", tip: "Eliminates mouse dragging and saves hand/wrist strain on repetitive edits." },
+    { cat: "vim", key: "Cmd+D  ·  Cmd+Shift+D  ·  Cmd+W  ·  Cmd+Shift+,", title: "Ghostty Splits & Live Reload", desc: "Cmd+D = split side-by-side · Cmd+Shift+D = split top/bottom · Cmd+W = close pane · Cmd+Shift+, = reload config.", tip: "Run 'lab' in your left Ghostty pane and 'ports' or 'curl' in the right pane." },
+    { cat: "vim", key: "source ~/.zshrc  ·  Ctrl+C  ·  zed <file>  ·  nano <file>", title: "Shell Reload & Editor Bridge", desc: "source reloads ~/.zshrc · Ctrl+C cancels stuck prompts · zed opens GUI IDE · nano does fast terminal edits.", tip: "Roadmap: Ghostty + nano -> Zed Vim Mode -> Neovim + LazyVim (Space opens shortcut menu)." },
 
     // Python
     { cat: "python", key: 'name = "josh" · port = 8888', title: "Variables & Types", desc: 'Strings ("text"), ints (8888), floats (12.5), booleans (True/False).', tip: "Strings use quotes; numbers do not." },
